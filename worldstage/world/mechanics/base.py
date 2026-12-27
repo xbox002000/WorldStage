@@ -26,6 +26,10 @@ class Mechanic:
         """How the mechanic shifts a character's motives. Returns the (possibly re-scored) options."""
         return scored
 
+    def before_decision(self, conn: sqlite3.Connection, actor: str, now: int) -> int | None:
+        """Optional bounded decision event; consumes this turn only if an event is returned."""
+        return None
+
     def after_event(self, conn: sqlite3.Connection, event_id: int) -> None:
         """React to something that happened: check a quest, record a reward (by applying events)."""
 

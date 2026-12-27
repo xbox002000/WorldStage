@@ -1,0 +1,524 @@
+diff --git a/scripts/jade.py b/scripts/jade.py
+new file mode 100644
+index 0000000..e88f350
+--- /dev/null
++++ b/scripts/jade.py
+@@ -0,0 +1,62 @@
++"""Offline, paired scenario run. python -m scripts.jade --seed 701 --out out/jade701"""
++import argparse
++import json
++from contextlib import closing
++from pathlib import Path
++
++from worldstage.agent.volition import VolitionDecider
++from worldstage.narrative.jade import edition, markdown
++from worldstage.producer.spine import SpineDirector
++from worldstage.world.db import connect, init_db
++from worldstage.world.mechanics.base import record_pack
++from worldstage.world.mechanics.jade import PACK
++from worldstage.world.seed import build_world
++from worldstage.world.simulation import Simulation
++from worldstage.world.snapshot import snapshot_manifest
++from worldstage.world.state import audit
++
++
++def run(path, seed, pledged):
++    path.mkdir(parents=True, exist_ok=False)
++    with closing(connect(str(path / "world.db"))) as conn:
++        init_db(conn, seed)
++        build_world(conn, seed, "jianghu_drama_v1")
++        if pledged:
++            record_pack(conn, PACK, 0)
++        d = VolitionDecider(seed)
++        Simulation(conn, d, d, set(), feed="synthetic_v1", producer=SpineDirector("greedy", seed)).run(10)
++        problems = audit(conn)
++        if problems:
++            raise ValueError(problems)
++        rows = []
++        for r in conn.execute("SELECT event_id,timestamp,type,parent_event_id,truth FROM events ORDER BY event_id"):
++            t = json.loads(r["truth"])
++            if ((r["type"] == "goal_change" and t.get("kind") == "leave_job" and t.get("actor") == "jun")
++                    or (r["type"] == "praise" and t.get("actor") == "jun")
++                    or (r["type"] == "talk" and {t.get("actor"), t.get("target")} == {"jun", "ming"} and t.get("tone") == "warm")
++                    or r["type"].startswith("jade_") or t.get("seat") == "chief_disciple" or t.get("kind") == "open_seat"
++                    or t.get("object") == "watch_jun" or (r["type"] in ("lend", "repay") and {t["actor"], t["target"]} == {"jun", "ming"})):
++                rows.append({**dict(r), "truth": t, "changes": [dict(x) for x in conn.execute(
++                    "SELECT * FROM event_deltas WHERE event_id=? ORDER BY delta_id", (r["event_id"],))]})
++        data = {"snapshot": snapshot_manifest(conn), "audit": [], "events": rows,
++                "jade": dict(conn.execute("SELECT * FROM objects WHERE id='watch_jun'").fetchone()),
++                "seat": dict(conn.execute("SELECT * FROM seats WHERE seat_id='chief_disciple'").fetchone()),
++                "debt": conn.execute("SELECT debt_cents FROM relationships WHERE actor_id='jun' AND target_id='ming'").fetchone()[0]}
++        data["paragraphs"] = edition(conn, rows)
++        (path / "story.md").write_text(markdown(data["paragraphs"]), encoding="utf-8")
++        (path / "events.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
++        print(seed, path.name, data["seat"]["holder_id"], data["jade"]["rightful_owner_id"], data["debt"])
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--seed", type=int, required=True)
++    p.add_argument("--out", type=Path, required=True)
++    args = p.parse_args()
++    args.out.mkdir(parents=True, exist_ok=False)
++    for arm in ("original", "pledged"):
++        run(args.out / arm, args.seed, arm == "pledged")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_jade.py b/tests/test_jade.py
+new file mode 100644
+index 0000000..b701c0c
+--- /dev/null
++++ b/tests/test_jade.py
+@@ -0,0 +1,129 @@
++"""Isolated rule branches. These artificial ballots are never story samples."""
++import unittest
++
++from worldstage.narrative.jade import edition
++from worldstage.world.attention import var
++from worldstage.world.db import connect, init_db
++from worldstage.world.domains.factions import Factions, _idx, members
++from worldstage.world.events import Change, EventSpec, apply_event
++from worldstage.world.intent import Intent, validate
++from worldstage.world.mechanics import mechanics_of
++from worldstage.world.mechanics.base import record_pack
++from worldstage.world.mechanics import jade as j
++from worldstage.world.seed import build_world
++from worldstage.world.state import WorldError, audit
++from worldstage.world.succession import _resolve_council
++
++NOW = 1440 * j.DUE
++
++
++class JadeTests(unittest.TestCase):
++    def setUp(self):
++        self.c = c = connect()
++        self.addCleanup(c.close)
++        init_db(c, 701)
++        build_world(c, 701, "jianghu_drama_v1")
++        self.assertEqual(mechanics_of(c), [])
++        record_pack(c, j.PACK, 0)
++        self.m, = mechanics_of(c)
++        self.m.on_dawn(c, 0)
++
++    def tearDown(self):
++        self.assertEqual(audit(self.c), [])
++
++    def ballot(self, supporter="jun", both=True):
++        cands = ["jun", "ming"] if both else ["jun"]
++        self.change([Change("seat", j.SEAT, "status", value="vacant"),
++                     Change("seat", j.SEAT, "decide_by", delta=j.DUE - 10)] +
++                    [Change("var", "cand." + p, "value", delta=1) for p in cands] +
++                    [Change("var", "vote." + p, "value", delta=_idx(self.c, supporter))
++                     for p in members(self.c, "qingyun") if p not in cands])
++        apply_event(self.c, _resolve_council(self.c, self.seat(), cands, members(self.c, "qingyun"), NOW-1, j.DUE-1))
++
++    def seat(self):
++        return self.c.execute("SELECT * FROM seats WHERE seat_id=?", (j.SEAT,)).fetchone()
++
++    def vote(self):
++        result = Factions()._succession(self.c, self.seat(), j.DUE, NOW)
++        eid = apply_event(self.c, result)
++        self.m.after_event(self.c, eid)
++        self.m.after_event(self.c, eid)
++        return result.truth
++
++    def change(self, changes, kind="fixture"):
++        return apply_event(self.c, EventSpec(1, kind, "rule", changes=changes))
++
++    def act(self, what, now=NOW):
++        j._decide(self.c, now, Intent("jun", what, "ming"), {})
++
++    def test_no_seizure_before_deadline(self):
++        self.m.on_dawn(self.c, j.DUE - 1)
++        self.assertEqual(j._balance(self.c), 15000)
++        self.assertEqual(j._jade(self.c)["status"], "pledged")
++        with self.assertRaises(WorldError):
++            validate(self.c, Intent("jun", "drop", j.JADE))
++        self.assertFalse(var(self.c, "cand.jun"))
++        self.assertEqual(j._event(self.c, "jade_choice")[0], None)
++
++    def test_withdrawal_changes_actual_roll_and_vote(self):
++        self.ballot()
++        self.act("withdraw")
++        with self.assertRaises(WorldError):
++            self.act("stand")
++        v = self.vote()
++        self.assertNotIn("jun", v["candidates"])
++        self.assertEqual(v["votes"]["jun"], "ming")
++        self.assertEqual(j._jade(self.c)["owner_person_id"], "jun")
++        self.assertEqual(j._balance(self.c), 0)
++        self.assertIsNone(j._event(self.c, "jade_settled")[0])
++
++    def test_stand_can_lose_title_and_jade(self):
++        self.ballot("ming")
++        self.act("stand")
++        self.assertEqual(self.vote()["winner"], "ming")
++        self.assertEqual(j._jade(self.c)["rightful_owner_id"], "ming")
++        self.assertEqual(j._jade(self.c)["owner_person_id"], "ming")
++        self.assertEqual(j._balance(self.c), 0)
++
++    def test_win_only_pays_remaining_balance_once(self):
++        self.change([Change("relationship", j.PAIR, "debt_cents", delta=-3000)])
++        self.ballot()
++        self.act("stand")
++        def money():
++            return self.c.execute("SELECT money_cents FROM people WHERE id='ming'").fetchone()[0]
++        before = money()
++        self.assertEqual(self.vote()["winner"], "jun")
++        self.assertEqual(money() - before, 12000)
++        self.assertEqual(j._jade(self.c)["owner_person_id"], "jun")
++        self.assertEqual(j._balance(self.c), 0)
++
++    def test_no_convenient_extension(self):
++        self.m.on_dawn(self.c, j.DUE)
++        self.assertEqual(j._jade(self.c)["rightful_owner_id"], "ming")
++        self.assertIsNone(j._event(self.c, "jade_choice")[0])
++
++    def test_early_payment_releases_jade(self):
++        eid = self.change([Change("relationship", j.PAIR, "debt_cents", delta=-15000)], "repay")
++        self.m.after_event(self.c, eid)
++        self.m.on_dawn(self.c, j.DUE)
++        self.assertEqual(j._jade(self.c)["owner_person_id"], "jun")
++
++    def test_one_candidate_cannot_sell_a_vote(self):
++        self.ballot(both=False)
++        with self.assertRaises(WorldError):
++            self.act("withdraw")
++        self.m.on_dawn(self.c, j.DUE)
++        self.assertIsNone(j._event(self.c, "jade_choice")[0])
++        self.assertEqual(self.vote()["winner"], "jun")
++
++    def test_wrong_actor_time_or_action(self):
++        self.ballot()
++        with self.assertRaises(WorldError):
++            self.act("withdraw", NOW - 1)
++        with self.assertRaises(WorldError):
++            j._decide(self.c, NOW, Intent("ming", "withdraw", "jun"), {})
++        with self.assertRaises(WorldError):
++            self.act("win")
++
++    def test_no_vote_no_fabricated_ending(self):
++        self.assertEqual(edition(self.c, [])[2], [])
+diff --git a/worldstage/narrative/jade.py b/worldstage/narrative/jade.py
+new file mode 100644
+index 0000000..2c6a788
+--- /dev/null
++++ b/worldstage/narrative/jade.py
+@@ -0,0 +1,128 @@
++"""A short, read-only edition of the first contest. Same editor for both scenarios."""
++from __future__ import annotations
++
++from worldstage.world.profiles import profile
++
++PAIR = {"jun", "ming"}
++
++
++def _n(num):
++    return "零一二三四五六七八九十"[int(num)] if 0 <= num <= 10 and int(num) == num else str(num)
++
++
++def edition(conn, events):
++    names = dict(conn.execute("SELECT id,name FROM people"))
++    topics = dict(conn.execute("SELECT * FROM content_topics"))
++    # Keep a source list per paragraph. Never infer an action from a later score.
++    eps = [[], [], []]
++
++    def put(i, text, *refs):
++        eps[i].append({"text": text, "sources": list(refs)})
++
++    def first(kind):
++        return next((e for e in events if e["type"] == kind), None)
++
++    hero = profile(conn, "jun")
++    put(0, f"秦硯舟是{hero.background['education']}。{hero.background['family']}。", "profile:jun")
++    call = next((e for e in events if e["type"] == "intervention" and e["truth"]["target"] == "chief_disciple"), None)
++    due = int(call["truth"]["params"]["day"]) if call else None
++    loan = first("jade_pledged")
++    if loan:
++        put(0, "債主就在青雲門裡，叫林嘯。\n\n秦家的玉佩押到第八天清晨。到時只要還欠一文，玉就姓林了。", loan["event_id"])
++    campaigns = [e for e in events if e["type"] == "campaign"]
++    ally = next((e["truth"]["target"] for e in campaigns if e["truth"]["actor"] in PAIR
++                 and e["truth"]["endorsed"] and e["truth"]["target"] not in PAIR), None)
++    vote = first("succession")
++    ballot = vote["truth"] if vote else {}
++    winner = ballot.get("winner")
++    council = first("succession_council")
++    choice = first("jade_choice")
++    late = loan and due is not None and due > loan["truth"]["due_day"]
++    said = set()
++    promises = {}
++    for e in events:
++        t, k, eid = e["truth"], e["type"], e["event_id"]
++        a, b = t.get("actor"), t.get("target")
++        day = e["timestamp"] // 1440
++        i = 2 if vote and eid >= vote["event_id"] else int(due is not None and day >= due - 1)
++        if e is call:
++            put(0, f"青雲門要重選首席弟子。第{_n(due + 1)}天開票。", eid)
++            if late:
++                put(0, "等到開票，玉佩早已過了贖期。", loan["event_id"], eid)
++            elif loan and due == loan["truth"]["due_day"]:
++                put(0, "秦硯舟選上，便能拿首席的津貼還債。還有一條路，得等他和林嘯都出來爭，才能走。", loan["event_id"], eid)
++        elif k == "misplace" and a == "jun":
++            put(i, f"第{_n(day + 1)}天，秦硯舟把玉佩落下了。", eid)
++        elif k == "find" and a == "jun" and t.get("own"):
++            put(i, "玉佩是他自己找回來的。", eid)
++        elif k == "repay" and (a, b) == ("jun", "ming"):
++            put(i, "秦硯舟還了林嘯一筆錢。" + ("還沒還清。" if t["left_cents"] else ""), eid)
++        elif k == "campaign" and a in PAIR:
++            ok = t["endorsed"]
++            if b == ally or b in PAIR:
++                key = (a, b, ok)
++                if key not in said:
++                    previous = promises.get(b)
++                    if previous and previous[0] != a:
++                        response = "這一回，" + names[b] + ("也答應了。" if ok else "沒答應。")
++                        put(i, f"{names[b]}已經應過{names[previous[0]]}。{names[a]}也來討這一票。" + response, previous[1], eid)
++                    else:
++                        again = "又" if (a, b, False) in said else ""
++                        put(i, f"{names[a]}{again}向{names[b]}討一票。" + ("對方應了。" if ok else "沒討到。"), eid)
++                    if ok:
++                        promises[b] = (a, eid)
++                    said.add(key)
++            elif a == "jun" and not ok and "miss" not in said:
++                put(i, "秦硯舟找同門求一票，碰了壁。", eid)
++                said.add("miss")
++        elif k == "praise" and a == "jun" and "praise" not in said:
++            put(i, "掌門當眾誇了秦硯舟。", eid)
++            said.add("praise")
++        elif k == "succession_pledge" and a in PAIR:
++            put(i, f"{names[a]}說：「{t['line']}」", eid)
++        elif e is council:
++            fav = t["favoured"]
++            if fav in PAIR:
++                put(1, f"長老議過，看好的是{names[fav]}。", eid)
++            elif not fav:
++                put(1, "長老議到最後，誰也沒說看好誰。", eid)
++            if "jun" in t["candidates"] and "jun" in promises:
++                p, source = promises["jun"]
++                put(1, f"可秦硯舟答應過{names[p]}的那一票，明早要投給誰？", source, eid)
++            if loan and due == loan["truth"]["due_day"] and PAIR <= set(t["candidates"]) and choice:
++                put(1, "依約，秦硯舟現在只要退選，把自己那一票給林嘯，便能拿回玉佩，家債也一筆勾銷。留下來，輸了就得交出整塊玉。", loan["event_id"], eid)
++        elif e is choice:
++            put(2, t["text"], eid)
++        elif k == "jade_settled":
++            put(i, t["text"], eid)
++        elif e is vote:
++            votes = t["votes"]
++            if (not choice or choice["truth"]["action"] != "withdraw") and "jun" in votes:
++                pick = votes["jun"]
++                who = "自己" if pick == "jun" else names[pick] if pick in PAIR or pick == ally else "另一名弟子"
++                put(2, f"秦硯舟把票投給了{who}。", eid)
++            if ally in votes and winner in PAIR and votes[ally] in PAIR:
++                put(2, f"{names[ally]}投給了{names[votes[ally]]}。", eid)
++            victor = names[winner] if not ally or winner in PAIR or winner == ally else "另一名弟子"
++            if len(t["candidates"]) > 1 and all(v == 1 for p, v in t["tally"].items() if p != winner):
++                put(2, f"{_n(len(votes))}人投票。除了" + victor + "，其餘爭首席的人各得一票。", eid)
++            put(2, f"{victor}得了{_n(t['tally'][winner])}票，坐上首席之位。", eid)
++        elif i == 2 and k == "steal" and t.get("victim") in PAIR:
++            put(2, f"第{_n(day + 1)}天，有人從{names[t['victim']]}身上偷走了那枚玉佩。", eid)
++        elif i == 2 and k == "goal_change" and t.get("kind") == "leave_job" and a == "jun" and t["to"] == "formed":
++            put(2, f"到了第{_n(day + 1)}天，秦硯舟想{t['text']}。", eid)
++        elif i == 2 and k == "talk" and {a, b} == PAIR and t.get("tone") == "warm" and t.get("topic") in topics and a not in said:
++            topic = topics[t["topic"]]
++            put(2, f"第{_n(day + 1)}天，{names[a]}找{names[b]}說話，談的是{topic}。", eid)
++            said.add(a)
++    return eps
++
++
++def markdown(eps):
++    out = []
++    for num, ep in enumerate(eps, 1):
++        out.append(f"## 第 {num} 集")
++        out.extend(p["text"] for p in ep)
++        if not ep:
++            out.append("這一集沒有足夠的事可講。")
++    return "\n\n".join(out) + "\n"
+diff --git a/worldstage/world/mechanics/__init__.py b/worldstage/world/mechanics/__init__.py
+index 0775a08..74265e0 100644
+--- a/worldstage/world/mechanics/__init__.py
++++ b/worldstage/world/mechanics/__init__.py
+@@ -11,8 +11,9 @@ from worldstage.world.mechanics.base import Mechanic
+ 
+ def build(spec: MechanicSpec) -> Mechanic:
+     from worldstage.world.mechanics.rebirth import Rebirth
++    from worldstage.world.mechanics.jade import Jade
+     from worldstage.world.mechanics.system import QuestSystem
+-    table = {"rebirth": Rebirth, "system": QuestSystem}
++    table = {"rebirth": Rebirth, "system": QuestSystem, "jade_v1": Jade}
+     if spec.id not in table:
+         raise ValueError(f"unknown mechanic {spec.id!r}")
+     return table[spec.id](spec)
+diff --git a/worldstage/world/mechanics/jade.py b/worldstage/world/mechanics/jade.py
+new file mode 100644
+index 0000000..18efb15
+--- /dev/null
++++ b/worldstage/world/mechanics/jade.py
+@@ -0,0 +1,166 @@
++"""Optional Jianghu scenario. A creditor holds a lien and a standing offer, not the ballot.
++
++Only the two original candidates can invoke the clause, between council and vote.
++The normal loan balance, campaign, roll, promises and faction vote are authoritative.
++"""
++from __future__ import annotations
++
++import json
++
++from worldstage.agent.volition import VolitionDecider, need
++from worldstage.contracts.mechanic import MechanicSpec, NarrativeMechanicPack
++from worldstage.world.attention import var, world_seed
++from worldstage.world.domains.factions import _idx, _pid, members
++from worldstage.world.events import Change, EventSpec, MemorySpec, apply_event
++from worldstage.world.intent import Intent
++from worldstage.world.mechanics.base import Mechanic
++from worldstage.world.profiles import profile
++from worldstage.world.state import WorldError
++
++PACK = NarrativeMechanicPack("jade_v1", [MechanicSpec("jade_v1", "constraint", "jun")])
++SEAT, JADE, DEBTOR, LENDER = "chief_disciple", "watch_jun", "jun", "ming"
++DUE = 7  # zero-based day
++PAIR = "jun:ming"
++
++
++def _balance(conn):
++    return conn.execute("SELECT debt_cents FROM relationships WHERE actor_id='jun' AND target_id='ming'").fetchone()[0]
++
++
++def _jade(conn):
++    return conn.execute("SELECT * FROM objects WHERE id=?", (JADE,)).fetchone()
++
++
++def _event(conn, kind):
++    row = conn.execute("SELECT event_id,truth FROM events WHERE type=? ORDER BY event_id DESC LIMIT 1", (kind,)).fetchone()
++    return (row[0], json.loads(row[1])) if row else (None, {})
++
++
++def _record(conn, now, kind, parent, data, text, changes):
++    return apply_event(conn, EventSpec(
++        timestamp=now, type=kind, trigger_type="mechanic", importance=0.8, parent_event_id=parent,
++        truth={"actor": DEBTOR, "target": LENDER, "seat": SEAT, "object": JADE, "text": text, **data},
++        participants=[(DEBTOR, "debtor"), (LENDER, "creditor")], changes=changes,
++        memories=[MemorySpec(p, text, 1.0) for p in (DEBTOR, LENDER)]))
++
++
++def _open(conn):
++    jade = _jade(conn)
++    if (not jade or jade["status"] != "normal" or jade["owner_person_id"] != DEBTOR
++            or jade["rightful_owner_id"] != DEBTOR or _balance(conn) or jade["value_cents"] <= 0):
++        raise WorldError("jade_v1 needs unencumbered jade and a fresh account")
++    principal = jade["value_cents"]
++    text = ("秦硯舟家的債主是林嘯。玉佩押到第八天清晨。若當日開票且兩人都爭首席，議事後秦可退選，把票給林，換回玉佩，餘債全免。"
++            "當日秦當選就由首席津貼代償。屆時仍欠一文，整塊玉便歸林嘯。")
++    _record(conn, 0, "jade_pledged", _event(conn, "mechanic")[0],
++            {"principal": principal, "due_day": DUE}, text, [
++                Change("relationship", PAIR, "debt_cents", delta=principal),
++                Change("object", JADE, "owner_person_id", value=None),
++                Change("object", JADE, "status", value="pledged")])
++
++
++def _eligible(conn, council):
++    seat = conn.execute("SELECT * FROM seats WHERE seat_id=?", (SEAT,)).fetchone()
++    if (not seat or seat["status"] != "vacant" or seat["decide_by"] != DUE or council.get("seat") != SEAT
++            or council.get("eve_of") != DUE or _jade(conn)["status"] != "pledged" or not _balance(conn)
++            or _event(conn, "jade_choice")[0]):
++        return False
++    return all(p in council["candidates"] and p in members(conn, seat["faction_id"])
++               and var(conn, f"cand.{p}") == 1 for p in (DEBTOR, LENDER))
++
++
++def _choose(conn, now, council):
++    # Only promises made directly to the debtor, his own word and the public council.
++    # A promise may have gone stale. Do not peek at how its maker will vote.
++    promises = {}
++    for eid, raw in conn.execute("SELECT event_id,truth FROM events WHERE type='campaign' ORDER BY event_id"):
++        t = json.loads(raw)
++        if t["actor"] == DEBTOR and t["endorsed"] and t["seat"] == SEAT and t["target"] not in council["candidates"]:
++            promises[t["target"]] = eid
++    values = profile(conn, DEBTOR).values
++    promised = _pid(conn, var(conn, "vote.jun"))
++    favoured = council["favoured"]
++    safe = (values["family"] + values["security"]) / 2 + 0.5 * need(conn, DEBTOR) + 0.25 * (promised == LENDER)
++    stand = values["fairness"] + 0.45 * bool(promises) + 0.4 * (favoured == DEBTOR) + 0.2 * (promised not in (None, LENDER))
++    scores = {"withdraw": round(safe, 4), "stand": round(stand, 4)}
++    options = [(s, Intent(DEBTOR, k, LENDER, reason="jade_v1")) for k, s in scores.items()]
++    return VolitionDecider(world_seed(conn)).pick(options, DEBTOR, now), {
++        "scores": scores, "promises": promises, "own_word": promised, "favoured": favoured}
++
++
++def _release(conn, owner):
++    return [Change("relationship", PAIR, "debt_cents", delta=-_balance(conn)),
++            Change("object", JADE, "status", value="normal"),
++            Change("object", JADE, "owner_person_id", value=owner),
++            Change("object", JADE, "rightful_owner_id", value=owner)]
++
++
++def _decide(conn, now, intent, reasons):
++    eid, council = _event(conn, "succession_council")
++    if (now != DUE * 1440 or not _eligible(conn, council) or intent.actor != DEBTOR or intent.target != LENDER
++            or intent.action not in ("withdraw", "stand")):
++        raise WorldError("ineligible jade ballot")
++    changes = []
++    if intent.action == "withdraw":
++        changes = _release(conn, DEBTOR) + [Change("var", "cand.jun", "value", delta=-1)]
++        diff = _idx(conn, LENDER) - var(conn, "vote.jun")
++        if diff:
++            changes.append(Change("var", "vote.jun", "value", delta=diff))
++        text = "秦硯舟撤下自己的名字，把票給了林嘯。欠款一筆勾銷，玉佩退回。"
++    else:
++        text = "秦硯舟留下自己的名字。玉佩還押著。"
++    _record(conn, now, "jade_choice", eid, {**reasons, "action": intent.action, "balance": _balance(conn),
++            "contract": _event(conn, "jade_pledged")[0]}, text, changes)
++
++
++def _settle(conn, now, cause, winner):
++    if _jade(conn)["status"] != "pledged":
++        return
++    due = _balance(conn)
++    owner = DEBTOR if not due or winner == DEBTOR else LENDER
++    changes = _release(conn, owner)
++    if not due:
++        text = "家債已清，玉佩退還秦硯舟。"
++    elif owner == DEBTOR:
++        changes.append(Change("person", LENDER, "money_cents", delta=due))
++        text = "首席的津貼直接付給了林嘯。秦硯舟還清了債，取回玉佩。"
++    else:
++        text = "餘債勾銷。那塊玉佩從此歸林嘯所有。"
++    _record(conn, now, "jade_settled", cause, {"owner": owner, "balance": due, "winner": winner,
++            "contract": _event(conn, "jade_pledged")[0], "choice": _event(conn, "jade_choice")[0]}, text, changes)
++
++
++class Jade(Mechanic):
++    def bias(self, conn, actor, now, scored):
++        if actor not in (DEBTOR, LENDER) or now >= DUE * 1440 or _jade(conn)["status"] != "pledged":
++            return scored
++        # The stipend and the chance to bargain matter only until one is on the ballot.
++        if var(conn, f"cand.{actor}") or not _balance(conn):
++            return scored
++        boost = 0.5 * (profile(conn, actor).values["family"] if actor == DEBTOR else profile(conn, actor).values["ambition"])
++        return [(s + boost if it and it.action == "campaign" else s, it) for s, it in scored]
++
++    def on_dawn(self, conn, day):
++        if day == 0:
++            _open(conn)
++        if day != DUE or _jade(conn)["status"] != "pledged":
++            return
++        now = day * 1440
++        seat = conn.execute("SELECT status,decide_by FROM seats WHERE seat_id=?", (SEAT,)).fetchone()
++        if not seat or tuple(seat) != ("vacant", day):
++            _settle(conn, now, _event(conn, "jade_pledged")[0], None)
++            return
++        _, council = _event(conn, "succession_council")
++        if _eligible(conn, council):
++            _decide(conn, now, *_choose(conn, now, council))
++
++    def after_event(self, conn, event_id):
++        row = conn.execute("SELECT timestamp,type,truth FROM events WHERE event_id=? AND type IN "
++                           "('repay','succession','seat_put_off')", (event_id,)).fetchone()
++        if row and _jade(conn)["status"] == "pledged":
++            now, kind, raw = row
++            t = json.loads(raw)
++            if kind == "repay" and not _balance(conn):
++                _settle(conn, now, event_id, None)
++            elif kind != "repay" and t.get("seat") == SEAT and now == DUE * 1440:
++                _settle(conn, now, event_id, t.get("winner"))

@@ -1,0 +1,339 @@
+{
+  "version": "novel_brief_v1",
+  "scope": "author_only",
+  "anchor": 2503,
+  "through": 2503,
+  "linked_truncated": false,
+  "context_candidates_available": 5,
+  "cast": [
+    {
+      "id": "jun",
+      "name": "阿俊",
+      "background": {
+        "birthplace": "南部小鎮",
+        "education": "專科",
+        "family": "家裡欠債，他每月寄錢回家"
+      },
+      "core": {
+        "false_belief": "有錢才有尊嚴",
+        "fear": "被人看不起他窮",
+        "life_question": "我什麼時候才能不再欠人？",
+        "need": "接受幫助不是丟臉",
+        "want": "還清債，抬得起頭",
+        "wound": "小時候被討債的人堵在家門口"
+      },
+      "social": {
+        "conflict": "sulk",
+        "friends": "講義氣",
+        "intimate": "自卑",
+        "strangers": "防備"
+      },
+      "values": {
+        "fairness": 0.6,
+        "family": 0.8,
+        "security": 0.8,
+        "truth": 0.4
+      },
+      "age": 29,
+      "gender": "male",
+      "costume": "皺皺的襯衫"
+    }
+  ],
+  "events": [
+    {
+      "event": 1417,
+      "day": 10,
+      "time": 13447,
+      "type": "misplace",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "ning",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "mei",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ning",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "ning",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 1544,
+      "day": 10,
+      "time": 14249,
+      "type": "find",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "jun"
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "calm",
+          "new": "relieved"
+        }
+      ]
+    },
+    {
+      "event": 1882,
+      "day": 13,
+      "time": 17760,
+      "type": "misplace",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "ming",
+          "role": "witness"
+        },
+        {
+          "person": "rui",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "jun",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 2006,
+      "day": 13,
+      "time": 18553,
+      "type": "find",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "jun"
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "happy",
+          "new": "relieved"
+        }
+      ]
+    },
+    {
+      "event": 2469,
+      "day": 16,
+      "time": 22866,
+      "type": "misplace",
+      "location": "park",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "jun",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 2488,
+      "day": 16,
+      "time": 22887,
+      "type": "take",
+      "location": "park",
+      "participants": [
+        {
+          "person": "dog",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "victim"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "dog",
+        "object": "package",
+        "witnessed": false
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "dog"
+        }
+      ]
+    },
+    {
+      "event": 2503,
+      "day": 16,
+      "time": 23039,
+      "type": "notice_missing",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "suspect"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package",
+        "suspect": "hao"
+      },
+      "role": "anchor",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "missing.package",
+          "field": "value",
+          "old": 0.0,
+          "new": 1.0
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:hao",
+          "field": "trust",
+          "old": 0.650364,
+          "new": 0.605364
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "calm",
+          "new": "uneasy"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": 2469,
+      "to": 2503,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 2469,
+      "to": 2503,
+      "field": "loss_event",
+      "relation": "recorded_reference"
+    }
+  ],
+  "warning": "Recorded references are not necessarily causes; context candidates only suggest questions. No invented motives, rules or events are canon. Separate author proposals."
+}

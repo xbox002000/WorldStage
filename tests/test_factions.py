@@ -242,6 +242,21 @@ class Sides(unittest.TestCase):
         self.assertGreater(res(self.c, "ming", "tao"), 0.05)  # his old side
         self.assertEqual(F.faction_of(self.c, "tao"), t["faction"])
 
+    def test_recruiting_a_leader_vacates_the_old_leadership(self):
+        tie(self.c, "mei", "lan")
+        _, old = do(self.c, "recruit", "mei", "lan", roll=0.0)
+        fid=old["faction"]
+        meet(self.c, "mei", "tao", "lan")
+        # qingyun is active and tao is not its leader, so make tao leave
+        # and create another small side by recruiting mei as a free actor.
+        do(self.c, "defect", "tao")
+        _, result=do(self.c, "recruit", "tao", "mei", roll=0.0)
+        self.assertEqual(result["left_faction"],fid)
+        self.assertIsNone(F.leader_of(self.c,fid))
+        self.assertEqual(F.faction_of(self.c,"lan"),fid)
+        self.assertEqual(F.leader_of(self.c,result["faction"]),"tao")
+        self.assertGreater(res(self.c,"lan","mei"),0.2)
+
     def test_leaving_costs_the_grudges_of_those_left(self):
         _, t = do(self.c, "defect", "tao")
         self.assertIsNone(F.faction_of(self.c, "tao"))

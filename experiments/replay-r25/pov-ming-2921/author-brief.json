@@ -1,0 +1,892 @@
+{
+  "version": "novel_brief_v1",
+  "scope": "author_only",
+  "anchor": 2921,
+  "through": 2921,
+  "linked_truncated": false,
+  "context_candidates_available": 40,
+  "cast": [
+    {
+      "id": "jun",
+      "name": "阿俊",
+      "background": {
+        "birthplace": "南部小鎮",
+        "education": "專科",
+        "family": "家裡欠債，他每月寄錢回家"
+      },
+      "core": {
+        "false_belief": "有錢才有尊嚴",
+        "fear": "被人看不起他窮",
+        "life_question": "我什麼時候才能不再欠人？",
+        "need": "接受幫助不是丟臉",
+        "want": "還清債，抬得起頭",
+        "wound": "小時候被討債的人堵在家門口"
+      },
+      "social": {
+        "conflict": "sulk",
+        "friends": "講義氣",
+        "intimate": "自卑",
+        "strangers": "防備"
+      },
+      "values": {
+        "fairness": 0.6,
+        "family": 0.8,
+        "security": 0.8,
+        "truth": 0.4
+      },
+      "age": 29,
+      "gender": "male",
+      "costume": "皺皺的襯衫"
+    },
+    {
+      "id": "ming",
+      "name": "阿明",
+      "background": {
+        "birthplace": "台中",
+        "education": "大學",
+        "family": "和父親關係疏遠，父親從不稱讚他"
+      },
+      "core": {
+        "false_belief": "只有贏了才值得被尊重",
+        "fear": "被看不起",
+        "life_question": "我要怎樣才算夠好？",
+        "need": "學會不靠輸贏也能肯定自己",
+        "want": "被人肯定，證明自己",
+        "wound": "父親從不稱讚他"
+      },
+      "social": {
+        "conflict": "bottle_up",
+        "friends": "愛逞強",
+        "intimate": "嘴硬",
+        "strangers": "客氣"
+      },
+      "values": {
+        "ambition": 0.8,
+        "belonging": 0.4,
+        "fairness": 0.7,
+        "truth": 0.6
+      },
+      "age": 31,
+      "gender": "male",
+      "costume": "合身的深色西裝"
+    }
+  ],
+  "events": [
+    {
+      "event": 1417,
+      "day": 10,
+      "time": 13447,
+      "type": "misplace",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "ning",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "mei",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ning",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "ning",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 1544,
+      "day": 10,
+      "time": 14249,
+      "type": "find",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "jun"
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "calm",
+          "new": "relieved"
+        }
+      ]
+    },
+    {
+      "event": 1882,
+      "day": 13,
+      "time": 17760,
+      "type": "misplace",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "ming",
+          "role": "witness"
+        },
+        {
+          "person": "rui",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "jun",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 2006,
+      "day": 13,
+      "time": 18553,
+      "type": "find",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "jun"
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "happy",
+          "new": "relieved"
+        }
+      ]
+    },
+    {
+      "event": 2070,
+      "day": 14,
+      "time": 19458,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "jun",
+        "tone": "warm",
+        "topic": "@kai"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "trust",
+          "old": 0.340025,
+          "new": 0.40536
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "affection",
+          "old": 0.585356,
+          "new": 0.611145
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "affection",
+          "old": 0.60697,
+          "new": 0.619328
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.jun",
+          "field": "value",
+          "old": 18370.0,
+          "new": 19458.0
+        }
+      ]
+    },
+    {
+      "event": 2071,
+      "day": 14,
+      "time": 19458,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "ming",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "trust",
+          "old": 0.518417,
+          "new": 0.553205
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "affection",
+          "old": 0.619328,
+          "new": 0.633819
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "affection",
+          "old": 0.611145,
+          "new": 0.618705
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "uneasy",
+          "new": "calm"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 18393.0,
+          "new": 19458.0
+        }
+      ]
+    },
+    {
+      "event": 2243,
+      "day": 15,
+      "time": 20904,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "jun",
+        "tone": "warm",
+        "topic": "basketball"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "trust",
+          "old": 0.40536,
+          "new": 0.4584
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "affection",
+          "old": 0.623067,
+          "new": 0.607275
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "affection",
+          "old": 0.640523,
+          "new": 0.646984
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "angry",
+          "new": "calm"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal.jun",
+          "field": "value",
+          "old": 0.2775,
+          "new": 0.1733
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.jun",
+          "field": "value",
+          "old": 20902.0,
+          "new": 20904.0
+        }
+      ]
+    },
+    {
+      "event": 2244,
+      "day": 15,
+      "time": 20904,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "ming",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "trust",
+          "old": 0.557198,
+          "new": 0.586609
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "affection",
+          "old": 0.646984,
+          "new": 0.659446
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "affection",
+          "old": 0.607275,
+          "new": 0.614987
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "hurt",
+          "new": "calm"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 19810.0,
+          "new": 20904.0
+        }
+      ]
+    },
+    {
+      "event": 2246,
+      "day": 15,
+      "time": 20904,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "ming",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "trust",
+          "old": 0.586609,
+          "new": 0.612243
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:jun",
+          "field": "affection",
+          "old": 0.659446,
+          "new": 0.671044
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "affection",
+          "old": 0.614987,
+          "new": 0.622399
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        }
+      ]
+    },
+    {
+      "event": 2469,
+      "day": 16,
+      "time": 22866,
+      "type": "misplace",
+      "location": "park",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "jun",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 2488,
+      "day": 16,
+      "time": 22887,
+      "type": "take",
+      "location": "park",
+      "participants": [
+        {
+          "person": "dog",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "victim"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "dog",
+        "object": "package",
+        "witnessed": false
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "dog"
+        }
+      ]
+    },
+    {
+      "event": 2503,
+      "day": 16,
+      "time": 23039,
+      "type": "notice_missing",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "suspect"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "package",
+        "suspect": "hao"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "missing.package",
+          "field": "value",
+          "old": 0.0,
+          "new": 1.0
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:hao",
+          "field": "trust",
+          "old": 0.650364,
+          "new": 0.605364
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "calm",
+          "new": "uneasy"
+        }
+      ]
+    },
+    {
+      "event": 2504,
+      "day": 16,
+      "time": 23039,
+      "type": "goal_change",
+      "location": null,
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "",
+        "object": "package",
+        "text": "找回包裹",
+        "kind": "recover",
+        "goal": "jun:2",
+        "from": "empty",
+        "to": "formed",
+        "why": "發現東西不見了"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "goal",
+          "entity": "jun:2",
+          "field": "status",
+          "old": "empty",
+          "new": "active"
+        },
+        {
+          "entity_type": "goal",
+          "entity": "jun:2",
+          "field": "priority",
+          "old": 0.0,
+          "new": 0.7
+        }
+      ]
+    },
+    {
+      "event": 2868,
+      "day": 19,
+      "time": 26668,
+      "type": "misplace",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "dog",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "witness"
+        },
+        {
+          "person": "ming",
+          "role": "witness"
+        },
+        {
+          "person": "ning",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "dog",
+        "object": "package"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:package"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "dog",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 2893,
+      "day": 19,
+      "time": 26838,
+      "type": "take",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "victim"
+        },
+        {
+          "person": "dog",
+          "role": "sensed"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "object": "package",
+        "witnessed": false
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "ming"
+        }
+      ]
+    },
+    {
+      "event": 2921,
+      "day": 19,
+      "time": 27025,
+      "type": "give",
+      "location": "park",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "target"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "jun",
+        "object": "package"
+      },
+      "role": "anchor",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "package",
+          "field": "owner_person_id",
+          "old": "ming",
+          "new": "jun"
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "affection",
+          "old": 0.606237,
+          "new": 0.629494
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "trust",
+          "old": 0.161026,
+          "new": 0.301801
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "lan:ming",
+          "field": "trust",
+          "old": -0.134094,
+          "new": -0.084094
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "tao:ming",
+          "field": "trust",
+          "old": -0.666126,
+          "new": -0.616126
+        },
+        {
+          "entity_type": "var",
+          "entity": "missing.package",
+          "field": "value",
+          "old": 1.0,
+          "new": 0.0
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "happy",
+          "new": "relieved"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": 2893,
+      "to": 2921,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    }
+  ],
+  "warning": "Recorded references are not necessarily causes; context candidates only suggest questions. No invented motives, rules or events are canon. Separate author proposals."
+}

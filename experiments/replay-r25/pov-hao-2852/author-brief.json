@@ -1,0 +1,2227 @@
+{
+  "version": "novel_brief_v1",
+  "scope": "author_only",
+  "anchor": 2852,
+  "through": 2852,
+  "linked_truncated": false,
+  "context_candidates_available": 39,
+  "cast": [
+    {
+      "id": "hao",
+      "name": "阿豪",
+      "background": {
+        "birthplace": "高雄",
+        "education": "大學",
+        "family": "大家族，兄弟姊妹很多"
+      },
+      "core": {
+        "false_belief": "知道大家的事，大家就會需要我",
+        "fear": "被排擠",
+        "life_question": "大家是真的喜歡我嗎？",
+        "need": "學會分寸",
+        "want": "被大家需要",
+        "wound": "國中時被整個班孤立"
+      },
+      "social": {
+        "conflict": "appease",
+        "friends": "太黏",
+        "intimate": "大方",
+        "strangers": "熱情"
+      },
+      "values": {
+        "belonging": 0.9,
+        "fairness": 0.5,
+        "loyalty": 0.6
+      },
+      "age": 33,
+      "gender": "male",
+      "costume": "印著咖啡店標誌的外套"
+    },
+    {
+      "id": "mei",
+      "name": "小美",
+      "background": {
+        "birthplace": "這座城市",
+        "education": "設計學校",
+        "family": "母親希望她留下來"
+      },
+      "core": {
+        "false_belief": "離開就能解決一切",
+        "fear": "一輩子困在原地",
+        "life_question": "我該留下還是離開？",
+        "need": "明白她逃的其實是失去",
+        "want": "離開這裡，過自己的人生",
+        "wound": "戒指不見了，那是外婆留給她的"
+      },
+      "social": {
+        "conflict": "avoid",
+        "friends": "直接",
+        "intimate": "若即若離",
+        "strangers": "冷淡"
+      },
+      "values": {
+        "belonging": 0.3,
+        "family": 0.4,
+        "freedom": 0.9,
+        "truth": 0.7
+      },
+      "age": 27,
+      "gender": "female",
+      "costume": "牛仔外套配舊背包"
+    },
+    {
+      "id": "ming",
+      "name": "阿明",
+      "background": {
+        "birthplace": "台中",
+        "education": "大學",
+        "family": "和父親關係疏遠，父親從不稱讚他"
+      },
+      "core": {
+        "false_belief": "只有贏了才值得被尊重",
+        "fear": "被看不起",
+        "life_question": "我要怎樣才算夠好？",
+        "need": "學會不靠輸贏也能肯定自己",
+        "want": "被人肯定，證明自己",
+        "wound": "父親從不稱讚他"
+      },
+      "social": {
+        "conflict": "bottle_up",
+        "friends": "愛逞強",
+        "intimate": "嘴硬",
+        "strangers": "客氣"
+      },
+      "values": {
+        "ambition": 0.8,
+        "belonging": 0.4,
+        "fairness": 0.7,
+        "truth": 0.6
+      },
+      "age": 31,
+      "gender": "male",
+      "costume": "合身的深色西裝"
+    },
+    {
+      "id": "rui",
+      "name": "小瑞",
+      "background": {
+        "birthplace": "這座城市",
+        "education": "大學在學",
+        "family": "父母常吵架，她總是負責勸和"
+      },
+      "core": {
+        "false_belief": "別人好，我才能好",
+        "fear": "大家吵架是她的錯",
+        "life_question": "我自己想要什麼？",
+        "need": "允許自己也會生氣",
+        "want": "讓大家和好",
+        "wound": "父母離婚那天她沒能勸住"
+      },
+      "social": {
+        "conflict": "appease",
+        "friends": "照顧人",
+        "intimate": "壓抑自己",
+        "strangers": "友善"
+      },
+      "values": {
+        "belonging": 0.9,
+        "fairness": 0.7,
+        "truth": 0.6
+      },
+      "age": 24,
+      "gender": "female",
+      "costume": "淺色洋裝配小背包"
+    },
+    {
+      "id": "yun",
+      "name": "小雲",
+      "background": {
+        "birthplace": "外縣市",
+        "education": "高職",
+        "family": "母親生病，醫藥費很重"
+      },
+      "core": {
+        "false_belief": "說出來就什麼都沒了",
+        "fear": "被發現她拿了小美的戒指",
+        "life_question": "我還算是好人嗎？",
+        "need": "承認，才能不再害怕",
+        "want": "守住秘密，保住現在的生活",
+        "wound": "當年為了母親的醫藥費，一時糊塗"
+      },
+      "social": {
+        "conflict": "avoid",
+        "friends": "安靜",
+        "intimate": "不敢靠近",
+        "strangers": "防備"
+      },
+      "values": {
+        "family": 0.9,
+        "security": 0.8,
+        "truth": 0.4
+      },
+      "age": 26,
+      "gender": "female",
+      "costume": "深色連帽外套"
+    }
+  ],
+  "events": [
+    {
+      "event": 41,
+      "day": 1,
+      "time": 743,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "mei",
+          "role": "actor"
+        },
+        {
+          "person": "yun",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "mei",
+        "target": "yun",
+        "tone": "neutral",
+        "topic": "travel"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "trust",
+          "old": 0.2,
+          "new": 0.2128
+        }
+      ]
+    },
+    {
+      "event": 96,
+      "day": 1,
+      "time": 1096,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "yun",
+          "role": "actor"
+        },
+        {
+          "person": "mei",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "yun",
+        "target": "mei",
+        "tone": "neutral",
+        "topic": "music"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "trust",
+          "old": 0.26,
+          "new": 0.275333
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "affection",
+          "old": -0.12,
+          "new": -0.096
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "affection",
+          "old": -0.14,
+          "new": -0.124
+        }
+      ]
+    },
+    {
+      "event": 112,
+      "day": 1,
+      "time": 1277,
+      "type": "talk",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "yun",
+          "role": "actor"
+        },
+        {
+          "person": "mei",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "yun",
+        "target": "mei",
+        "tone": "cold"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "trust",
+          "old": 0.275333,
+          "new": 0.155333
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "affection",
+          "old": -0.096,
+          "new": -0.136861
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "affection",
+          "old": -0.124,
+          "new": -0.139348
+        }
+      ]
+    },
+    {
+      "event": 182,
+      "day": 2,
+      "time": 2181,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "mei",
+          "role": "actor"
+        },
+        {
+          "person": "yun",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "mei",
+        "target": "yun",
+        "tone": "neutral",
+        "topic": "travel"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "trust",
+          "old": 0.2128,
+          "new": 0.225194
+        }
+      ]
+    },
+    {
+      "event": 216,
+      "day": 2,
+      "time": 2342,
+      "type": "talk",
+      "location": "park",
+      "participants": [
+        {
+          "person": "mei",
+          "role": "actor"
+        },
+        {
+          "person": "yun",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "mei",
+        "target": "yun",
+        "tone": "cold",
+        "topic": "travel"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "trust",
+          "old": 0.225194,
+          "new": 0.105194
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "affection",
+          "old": -0.139348,
+          "new": -0.176384
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "affection",
+          "old": -0.136861,
+          "new": -0.151761
+        },
+        {
+          "entity_type": "person",
+          "entity": "yun",
+          "field": "emotion",
+          "old": "happy",
+          "new": "hurt"
+        }
+      ]
+    },
+    {
+      "event": 217,
+      "day": 2,
+      "time": 2342,
+      "type": "talk",
+      "location": "park",
+      "participants": [
+        {
+          "person": "yun",
+          "role": "actor"
+        },
+        {
+          "person": "mei",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "yun",
+        "target": "mei",
+        "tone": "hostile"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "trust",
+          "old": 0.155333,
+          "new": -0.194667
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "affection",
+          "old": -0.151761,
+          "new": -0.259687
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "affection",
+          "old": -0.176384,
+          "new": -0.210301
+        },
+        {
+          "entity_type": "person",
+          "entity": "mei",
+          "field": "emotion",
+          "old": "uneasy",
+          "new": "hurt"
+        },
+        {
+          "entity_type": "person",
+          "entity": "yun",
+          "field": "emotion",
+          "old": "hurt",
+          "new": "angry"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal.mei",
+          "field": "value",
+          "old": 0.0,
+          "new": 0.15
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.mei",
+          "field": "value",
+          "old": 1277.0,
+          "new": 2342.0
+        }
+      ]
+    },
+    {
+      "event": 644,
+      "day": 5,
+      "time": 6502,
+      "type": "tell",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "rui",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "rui",
+        "target": "ming",
+        "text": "小雲敵意地質問小美",
+        "mode": "truth",
+        "asserted_claim": {
+          "act": "speak_hostile",
+          "object": "mei",
+          "polarity": "affirm",
+          "subject": "yun"
+        },
+        "verdict": "TRUE",
+        "misremembered": false
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:rui",
+          "field": "affection",
+          "old": 0.04,
+          "new": 0.067648
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:rui",
+          "field": "trust",
+          "old": 0.438741,
+          "new": 0.445041
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:yun",
+          "field": "trust",
+          "old": -0.035295,
+          "new": -0.137202
+        }
+      ]
+    },
+    {
+      "event": 703,
+      "day": 5,
+      "time": 6857,
+      "type": "take",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "yun",
+          "role": "actor"
+        },
+        {
+          "person": "mei",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "yun",
+        "object": "ticket",
+        "witnessed": true
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:ticket"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "object",
+          "entity": "ticket",
+          "field": "owner_person_id",
+          "old": null,
+          "new": "yun"
+        }
+      ]
+    },
+    {
+      "event": 760,
+      "day": 6,
+      "time": 7620,
+      "type": "seed",
+      "location": null,
+      "participants": [],
+      "truth_author_only": {
+        "object": "ticket",
+        "title": "樂透開獎：頭獎彩券是在鎮上咖啡店賣出的",
+        "topic": "lottery_draw"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": []
+    },
+    {
+      "event": 832,
+      "day": 6,
+      "time": 8110,
+      "type": "tell",
+      "location": "office",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        },
+        {
+          "person": "jun",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "text": "小雲沒有敵意地質問小美",
+        "mode": "lie",
+        "asserted_claim": {
+          "act": "speak_hostile",
+          "object": "mei",
+          "polarity": "deny",
+          "subject": "yun"
+        },
+        "verdict": "FALSE",
+        "misremembered": false
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.249866,
+          "new": 0.266747
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.209063,
+          "new": 0.221575
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:yun",
+          "field": "trust",
+          "old": 0.111598,
+          "new": 0.13646
+        }
+      ]
+    },
+    {
+      "event": 906,
+      "day": 6,
+      "time": 8639,
+      "type": "cash_prize",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "yun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "yun",
+        "object": "ticket"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "person",
+          "entity": "yun",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        },
+        {
+          "entity_type": "object",
+          "entity": "ticket",
+          "field": "status",
+          "old": "normal",
+          "new": "spent"
+        },
+        {
+          "entity_type": "object",
+          "entity": "ticket",
+          "field": "owner_person_id",
+          "old": "yun",
+          "new": null
+        }
+      ]
+    },
+    {
+      "event": 985,
+      "day": 7,
+      "time": 9550,
+      "type": "tell",
+      "location": "office",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        },
+        {
+          "person": "jun",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "text": "小雲沒有敵意地質問小美",
+        "mode": "truth",
+        "asserted_claim": {
+          "act": "speak_hostile",
+          "object": "mei",
+          "polarity": "deny",
+          "subject": "yun"
+        },
+        "verdict": "FALSE",
+        "misremembered": false
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.449654,
+          "new": 0.45874
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.567631,
+          "new": 0.57137
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:yun",
+          "field": "trust",
+          "old": -0.131769,
+          "new": -0.092769
+        }
+      ]
+    },
+    {
+      "event": 1014,
+      "day": 7,
+      "time": 9748,
+      "type": "tell",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "yun",
+          "role": "actor"
+        },
+        {
+          "person": "mei",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "yun",
+        "target": "mei",
+        "text": "小雲中了樂透彩券的獎",
+        "mode": "truth",
+        "asserted_claim": {
+          "act": "win",
+          "object": "ticket",
+          "polarity": "affirm",
+          "subject": "yun"
+        },
+        "verdict": "TRUE",
+        "misremembered": false
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "affection",
+          "old": -0.067049,
+          "new": -0.037049
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "trust",
+          "old": -0.000378,
+          "new": 0.019622
+        }
+      ]
+    },
+    {
+      "event": 1101,
+      "day": 8,
+      "time": 10813,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "yun",
+          "role": "actor"
+        },
+        {
+          "person": "mei",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "yun",
+        "target": "mei",
+        "tone": "hostile"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "trust",
+          "old": 0.019622,
+          "new": -0.330378
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "mei:yun",
+          "field": "affection",
+          "old": -0.037049,
+          "new": -0.17614
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "yun:mei",
+          "field": "affection",
+          "old": -0.121585,
+          "new": -0.160166
+        },
+        {
+          "entity_type": "person",
+          "entity": "mei",
+          "field": "emotion",
+          "old": "calm",
+          "new": "hurt"
+        },
+        {
+          "entity_type": "person",
+          "entity": "yun",
+          "field": "emotion",
+          "old": "happy",
+          "new": "angry"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal.mei",
+          "field": "value",
+          "old": 0.0,
+          "new": 0.15
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.mei",
+          "field": "value",
+          "old": 8295.0,
+          "new": 10813.0
+        }
+      ]
+    },
+    {
+      "event": 1136,
+      "day": 8,
+      "time": 10984,
+      "type": "talk",
+      "location": "office",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "tone": "cold",
+        "topic": "basketball"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.598929,
+          "new": 0.480538
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.506365,
+          "new": 0.463675
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.448858,
+          "new": 0.434933
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "calm",
+          "new": "hurt"
+        }
+      ]
+    },
+    {
+      "event": 1381,
+      "day": 9,
+      "time": 12814,
+      "type": "confront",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        },
+        {
+          "person": "jun",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "mei",
+          "role": "witness"
+        },
+        {
+          "person": "rui",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        },
+        {
+          "person": "yun",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "text": "小雲沒有敵意地質問小美",
+        "outcome": "misinformed",
+        "claim": {
+          "act": "speak_hostile",
+          "object": "mei",
+          "polarity": "deny",
+          "subject": "yun"
+        },
+        "verdict": "FALSE"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.480538,
+          "new": 0.430538
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "happy",
+          "new": "uneasy"
+        },
+        {
+          "entity_type": "person",
+          "entity": "hao",
+          "field": "emotion",
+          "old": "happy",
+          "new": "uneasy"
+        }
+      ]
+    },
+    {
+      "event": 1911,
+      "day": 13,
+      "time": 18014,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.506234,
+          "new": 0.542805
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.53064,
+          "new": 0.55267
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.514452,
+          "new": 0.52624
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 16943.0,
+          "new": 18014.0
+        }
+      ]
+    },
+    {
+      "event": 1914,
+      "day": 13,
+      "time": 18014,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.522371,
+          "new": 0.55659
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.52624,
+          "new": 0.548685
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.55267,
+          "new": 0.562675
+        },
+        {
+          "entity_type": "person",
+          "entity": "hao",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.hao",
+          "field": "value",
+          "old": 17127.0,
+          "new": 18014.0
+        }
+      ]
+    },
+    {
+      "event": 1953,
+      "day": 13,
+      "time": 18191,
+      "type": "talk",
+      "location": "office",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "tone": "warm",
+        "topic": "basketball"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.577769,
+          "new": 0.604511
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.5818,
+          "new": 0.569289
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.558869,
+          "new": 0.568599
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "scared",
+          "new": "calm"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal.ming",
+          "field": "value",
+          "old": 0.15,
+          "new": 0.0432
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 18185.0,
+          "new": 18191.0
+        }
+      ]
+    },
+    {
+      "event": 1954,
+      "day": 13,
+      "time": 18191,
+      "type": "talk",
+      "location": "office",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.55659,
+          "new": 0.586082
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.568599,
+          "new": 0.58721
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.569289,
+          "new": 0.578565
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.hao",
+          "field": "value",
+          "old": 18014.0,
+          "new": 18191.0
+        }
+      ]
+    },
+    {
+      "event": 1991,
+      "day": 13,
+      "time": 18393,
+      "type": "confront",
+      "location": "park",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        },
+        {
+          "person": "jun",
+          "role": "witness"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "ning",
+          "role": "witness"
+        },
+        {
+          "person": "dog",
+          "role": "sensed"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "text": "小雲沒有敵意地質問小美",
+        "outcome": "lie_exposed",
+        "claim": {
+          "act": "speak_hostile",
+          "object": "mei",
+          "polarity": "deny",
+          "subject": "yun"
+        },
+        "verdict": "FALSE"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.58721,
+          "new": 0.28721
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.586082,
+          "new": -0.013918
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "trust",
+          "old": 0.601076,
+          "new": 0.331076
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "lan:ming",
+          "field": "trust",
+          "old": 0.297399,
+          "new": 0.027399
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.607639,
+          "new": 0.507639
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ning:ming",
+          "field": "trust",
+          "old": 0.466355,
+          "new": 0.196355
+        },
+        {
+          "entity_type": "person",
+          "entity": "hao",
+          "field": "emotion",
+          "old": "happy",
+          "new": "angry"
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "calm",
+          "new": "ashamed"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal.ming",
+          "field": "value",
+          "old": 0.0432,
+          "new": 0.2568
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 18191.0,
+          "new": 18393.0
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "dog:hao",
+          "field": "trust",
+          "old": 0.0,
+          "new": -0.03
+        }
+      ]
+    },
+    {
+      "event": 1992,
+      "day": 13,
+      "time": 18393,
+      "type": "goal_change",
+      "location": null,
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "object": "",
+        "text": "向阿豪證明自己的清白",
+        "kind": "clear_name",
+        "goal": "ming:4",
+        "from": "empty",
+        "to": "formed",
+        "why": "謊話被拆穿，想挽回"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "goal",
+          "entity": "ming:4",
+          "field": "status",
+          "old": "empty",
+          "new": "active"
+        },
+        {
+          "entity_type": "goal",
+          "entity": "ming:4",
+          "field": "priority",
+          "old": 0.0,
+          "new": 0.5
+        }
+      ]
+    },
+    {
+      "event": 2101,
+      "day": 14,
+      "time": 19623,
+      "type": "talk",
+      "location": "office",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "tone": "warm",
+        "topic": "basketball"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": -0.013918,
+          "new": 0.150082
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.28721,
+          "new": 0.359356
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.578565,
+          "new": 0.590997
+        },
+        {
+          "entity_type": "person",
+          "entity": "hao",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.hao",
+          "field": "value",
+          "old": 19469.0,
+          "new": 19623.0
+        }
+      ]
+    },
+    {
+      "event": 2102,
+      "day": 14,
+      "time": 19623,
+      "type": "talk",
+      "location": "office",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.507639,
+          "new": 0.544002
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.590997,
+          "new": 0.607725
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.359356,
+          "new": 0.379877
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 19458.0,
+          "new": 19623.0
+        }
+      ]
+    },
+    {
+      "event": 2186,
+      "day": 14,
+      "time": 20159,
+      "type": "goal_change",
+      "location": null,
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "object": "",
+        "text": "向阿豪證明自己的清白",
+        "kind": "clear_name",
+        "goal": "ming:4",
+        "from": "active",
+        "to": "completed",
+        "why": "對方的態度變了"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "goal",
+          "entity": "ming:4",
+          "field": "status",
+          "old": "active",
+          "new": "completed"
+        }
+      ]
+    },
+    {
+      "event": 2281,
+      "day": 15,
+      "time": 21077,
+      "type": "talk",
+      "location": "office",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "tone": "warm",
+        "topic": "basketball"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.150082,
+          "new": 0.268549
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.387568,
+          "new": 0.440828
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.612341,
+          "new": 0.622861
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.hao",
+          "field": "value",
+          "old": 21074.0,
+          "new": 21077.0
+        }
+      ]
+    },
+    {
+      "event": 2393,
+      "day": 16,
+      "time": 22335,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "tone": "warm",
+        "topic": "fishing"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.268549,
+          "new": 0.348802
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.440828,
+          "new": 0.472095
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.622861,
+          "new": 0.629973
+        },
+        {
+          "entity_type": "person",
+          "entity": "hao",
+          "field": "emotion",
+          "old": "calm",
+          "new": "happy"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.hao",
+          "field": "value",
+          "old": 21275.0,
+          "new": 22335.0
+        }
+      ]
+    },
+    {
+      "event": 2394,
+      "day": 16,
+      "time": 22335,
+      "type": "talk",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "tone": "warm"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "trust",
+          "old": 0.55024,
+          "new": 0.580583
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.629973,
+          "new": 0.643665
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.472095,
+          "new": 0.486029
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "uneasy",
+          "new": "calm"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 20904.0,
+          "new": 22335.0
+        }
+      ]
+    },
+    {
+      "event": 2421,
+      "day": 16,
+      "time": 22510,
+      "type": "talk",
+      "location": "office",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "target"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "target": "hao",
+        "tone": "warm",
+        "topic": "fishing"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_principals"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.348802,
+          "new": 0.412411
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.486029,
+          "new": 0.512446
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ming:hao",
+          "field": "affection",
+          "old": 0.643665,
+          "new": 0.650014
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.hao",
+          "field": "value",
+          "old": 22335.0,
+          "new": 22510.0
+        }
+      ]
+    },
+    {
+      "event": 2852,
+      "day": 19,
+      "time": 26653,
+      "type": "accuse",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "hao",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "target"
+        },
+        {
+          "person": "jun",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "mei",
+          "role": "witness"
+        },
+        {
+          "person": "ning",
+          "role": "witness"
+        },
+        {
+          "person": "rui",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        },
+        {
+          "person": "yun",
+          "role": "witness"
+        },
+        {
+          "person": "dog",
+          "role": "sensed"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "hao",
+        "target": "ming",
+        "object": null,
+        "text": "阿明欺騙了阿豪",
+        "outcome": "caught",
+        "claim": {
+          "act": "deceive",
+          "object": "hao",
+          "polarity": "affirm",
+          "subject": "ming"
+        },
+        "verdict": "TRUE"
+      },
+      "role": "anchor",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "affection",
+          "old": 0.492153,
+          "new": 0.292153
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "hao:ming",
+          "field": "trust",
+          "old": 0.39608,
+          "new": -0.00392
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "jun:ming",
+          "field": "trust",
+          "old": 0.461026,
+          "new": 0.161026
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "kai:ming",
+          "field": "trust",
+          "old": -0.686973,
+          "new": -0.716369
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "lan:ming",
+          "field": "trust",
+          "old": 0.165906,
+          "new": -0.134094
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "mei:ming",
+          "field": "trust",
+          "old": -0.213261,
+          "new": -0.398948
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "ning:ming",
+          "field": "trust",
+          "old": 0.359009,
+          "new": 0.059009
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "rui:ming",
+          "field": "trust",
+          "old": -0.175568,
+          "new": -0.379474
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "tao:ming",
+          "field": "trust",
+          "old": -0.62363,
+          "new": -0.666126
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "yun:ming",
+          "field": "trust",
+          "old": 0.250861,
+          "new": -0.049139
+        },
+        {
+          "entity_type": "person",
+          "entity": "hao",
+          "field": "emotion",
+          "old": "uneasy",
+          "new": "angry"
+        },
+        {
+          "entity_type": "person",
+          "entity": "ming",
+          "field": "emotion",
+          "old": "calm",
+          "new": "ashamed"
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal.ming",
+          "field": "value",
+          "old": 0.0,
+          "new": 0.25
+        },
+        {
+          "entity_type": "var",
+          "entity": "body.arousal_at.ming",
+          "field": "value",
+          "old": 25758.0,
+          "new": 26653.0
+        },
+        {
+          "entity_type": "relationship",
+          "entity": "dog:hao",
+          "field": "trust",
+          "old": -0.03,
+          "new": -0.058227
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": 1991,
+      "to": 2852,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 1991,
+      "to": 2852,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 832,
+      "to": 1991,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 1991,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 832,
+      "to": 1991,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 1381,
+      "to": 1991,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 1991,
+      "field": "incident",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 644,
+      "to": 832,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 832,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 644,
+      "to": 832,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 832,
+      "field": "incident",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 216,
+      "to": 217,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 216,
+      "to": 217,
+      "field": "influences.situation.to",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 985,
+      "to": 1381,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 1381,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 985,
+      "to": 1381,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 1101,
+      "to": 1381,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 1381,
+      "field": "incident",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 644,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 644,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 644,
+      "field": "incident",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 182,
+      "to": 216,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 832,
+      "to": 985,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 985,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 832,
+      "to": 985,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 217,
+      "to": 985,
+      "field": "incident",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 1014,
+      "to": 1101,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 112,
+      "to": 182,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 906,
+      "to": 1014,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 906,
+      "to": 1014,
+      "field": "depends_on",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 906,
+      "to": 1014,
+      "field": "incident",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 96,
+      "to": 112,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 760,
+      "to": 906,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 41,
+      "to": 96,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    }
+  ],
+  "warning": "Recorded references are not necessarily causes; context candidates only suggest questions. No invented motives, rules or events are canon. Separate author proposals."
+}

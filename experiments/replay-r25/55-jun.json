@@ -1,0 +1,28 @@
+{
+  "control": {
+    "prefix": {
+      "state": "sha256:61721f0889bc69d34a653dc4151d9184d0f0928a9b51849febc2216c98c1a898",
+      "revision": 3300,
+      "history": "sha256:135b61956657f6e570dd0cfe2f78f8435ebc25379b893cc8a1a8fb7367d355a4",
+      "actual": "decline_offer",
+      "alternate": "accept_offer"
+    },
+    "end": "sha256:38887d2910f7ebfad4b5395c02f6cfe634b2d7375b8b11e0904926dfa9076392"
+  },
+  "alternate": {
+    "prefix": {
+      "state": "sha256:61721f0889bc69d34a653dc4151d9184d0f0928a9b51849febc2216c98c1a898",
+      "revision": 3300,
+      "history": "sha256:135b61956657f6e570dd0cfe2f78f8435ebc25379b893cc8a1a8fb7367d355a4",
+      "actual": "decline_offer",
+      "alternate": "accept_offer"
+    },
+    "end": "sha256:ec1ef6e66dab5f0a1ca3e2a42d39f3024c11ef5d3080647ecc3a4c67550a552b"
+  },
+  "original": {
+    "event_id": 3301,
+    "time": 30083,
+    "type": "decline_offer",
+    "end": "sha256:38887d2910f7ebfad4b5395c02f6cfe634b2d7375b8b11e0904926dfa9076392"
+  }
+}

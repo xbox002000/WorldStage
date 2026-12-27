@@ -1,0 +1,424 @@
+diff --git a/worldstage/narrative/novel_brief.py b/worldstage/narrative/novel_brief.py
+new file mode 100644
+index 0000000..b044c36
+--- /dev/null
++++ b/worldstage/narrative/novel_brief.py
+@@ -0,0 +1,216 @@
++"""Evidence packet for an author and time-bounded requests for a prose writer.
++
++A linked event is not necessarily a cause. Context candidates are never promoted
++to causality. This module opens no provider and does not modify the world.
++"""
++from __future__ import annotations
++import json
++from collections import defaultdict, deque
++from worldstage.narrative.arcs import load_events
++
++# Semantic event references only; do not mistake memory/claim IDs, money,
++# probability or day numbers for event identifiers.
++REF_PATHS = (
++    ("depends_on",), ("incident",), ("cause_event",), ("contract",),
++    ("loss_event",), ("loss",), ("choice",), ("eve",),
++    ("context","loss"), ("context","contract"), ("context","improved_by"),
++    ("context","prior","event"), ("influences","loss_choice","loss"),
++    ("influences","loss_choice","prior","event"), ("influences","loss_choice","refused","event"),
++    ("influences","situation","to"), ("reclaim","case","theft"),
++    ("reclaim","case","report"), ("reclaim","case","goal"),
++)
++SEMANTIC = (
++    "actor","target","victim","object","seat","title","text","outcome","mode",
++    "action","selected","claim","asserted_claim","verdict","misremembered",
++    "winner","previous","candidates","members","faction","tally","votes","balance","principal",
++    "due_day","kind","goal","from","to","why","tone","topic","suspect",
++    "owner","owner_noticed","witnessed","secret","endorsed","status",
++)
++CONTEXT_TYPES = {
++    "backstory","give","lend","repay","jade_pledged","jade_settled","jade_choice",
++    "loss_decision","steal","take","find","misplace","notice_missing","accuse",
++    "tell","confront","confession","break_up","goal_change","succession_council",
++    "succession","seat_put_off","campaign","defect","found_faction","praise",
++    "talk","accept","offer","breakthrough","duel",
++}
++STRONG_CONTEXT = CONTEXT_TYPES - {"talk","tell","campaign","praise"}
++STATE_FIELDS = {"debt_cents","owner_person_id","rightful_owner_id","status",
++                "trust","respect","affection","resentment","attraction","bond",
++                "emotion","reputation","role","holder","value","priority"}
++
++def _path(obj, path):
++    for k in path:
++        if not isinstance(obj,dict):
++            return None
++        obj=obj.get(k)
++    return obj
++
++def _refs(e, events):
++    out=[]
++    if e.parent in events and e.parent < e.id:
++        out.append((e.parent,"parent_event_id"))
++    for path in REF_PATHS:
++        val=_path(e.truth,path)
++        for n in val if isinstance(val,list) else [val]:
++            if type(n) is int and n in events and n<e.id:
++                pair=(n,".".join(path))
++                if pair not in out:out.append(pair)
++    return out
++
++def _principals(e):
++    ids={e.truth.get(k) for k in ("actor","target","victim")}
++    ids={p for p in ids if isinstance(p,str)}
++    return ids or set(e.people[:2])
++
++def _keys(e):
++    return {(k,e.truth[k]) for k in ("object","seat","goal","faction") if isinstance(e.truth.get(k),str) and e.truth[k]}
++
++def _row(e):
++    return {"event":e.id,"day":e.day+1,"time":e.ts,"type":e.type,
++            "location":e.location_id,"participants":[{"person":p,"role":r} for p,r in e.participants],
++            "truth_author_only":{k:e.truth[k] for k in SEMANTIC if k in e.truth}}
++
++def _profile(conn,pid):
++    r=conn.execute("SELECT p.name,c.profile FROM people p LEFT JOIN character_profiles c ON c.person_id=p.id WHERE p.id=?",(pid,)).fetchone()
++    if r is None:raise ValueError("unknown POV")
++    profile=json.loads(r[1]) if r[1] else {}
++    return {"id":pid,"name":r[0],"background":profile.get("background",{}),"core":profile.get("core",{}),
++            "social":profile.get("social",{}),"values":profile.get("values",{}),
++            "age":profile.get("age"),"gender":profile.get("gender"),"costume":profile.get("costume")}
++
++def _memories(conn,pid,event_ids,cutoff):
++    t=conn.execute("SELECT timestamp FROM events WHERE event_id=?",(cutoff,)).fetchone()
++    if t is None:raise ValueError("unknown cutoff")
++    if not event_ids:return []
++    ids=sorted(set(event_ids))
++    q=f"""SELECT m.memory_id,m.event_id,m.created_at,m.belief,m.source_type,m.confidence,m.source_id,e.type
++           FROM memories m JOIN events e USING(event_id)
++           WHERE m.observer_id=? AND m.event_id IN ({','.join('?' for _ in ids)})
++           AND m.event_id<=? AND m.created_at<=? AND e.timestamp<=?
++           AND (m.about_event_id IS NULL OR m.about_event_id<=?)
++           ORDER BY m.event_id,m.memory_id"""
++    return [{"memory":i,"event":eid,"day":day//1440+1,"belief":belief,
++             "source":source,"confidence":conf,"source_person":by,"event_type":typ}
++            for i,eid,day,belief,source,conf,by,typ in conn.execute(q,(pid,*ids,cutoff,t[0],t[0],cutoff))]
++
++def build(conn, anchor, through=None, *, max_linked=24, max_context=14):
++    events=load_events(conn)
++    through=anchor if through is None else through
++    if anchor not in events or through not in events or through<anchor:
++        raise ValueError("invalid anchor/through")
++    if not (1<=max_linked<=100 and 0<=max_context<=100):
++        raise ValueError("bounded packet required")
++    events={i:e for i,e in events.items() if i<=through and e.ts<=events[through].ts}
++    if anchor not in events:raise ValueError("anchor outside time cutoff")
++    explicit={anchor}; links=[]; queue=deque([anchor]); truncated=False
++    # Follow actual links both directions only within requested range. An
++    # unrelated child of a distant ancestor does not automatically enter.
++    children=defaultdict(list)
++    for e in events.values():
++        for p,k in _refs(e,events):children[p].append((e.id,k))
++    while queue:
++        i=queue.popleft()
++        refs=[(p,i,k) for p,k in _refs(events[i],events)]
++        if i>=anchor:refs+= [(i,n,k) for n,k in children[i] if n>=anchor]
++        for p,n,k in refs:
++            other=p if n==i else n
++            if other not in explicit:
++                if len(explicit)>=max_linked:truncated=True;continue
++                explicit.add(other);queue.append(other)
++            if {"from":p,"to":n,"field":k,"relation":"recorded_reference"} not in links:
++                links.append({"from":p,"to":n,"field":k,"relation":"recorded_reference"})
++    # Explicitly linked events set the semantic scope. Context remains a
++    # candidate with named matching dimensions, especially prior election
++    # events matching a contract's seat even without a recorded edge.
++    keys=set().union(*(_keys(events[i]) for i in explicit))
++    people=set().union(*(_principals(events[i]) for i in explicit))
++    pair=_principals(events[anchor])
++    # Explicit group membership, not mere witnesses, supplies a broader
++    # candidate scope for a multi-party decision such as a new faction.
++    group=set().union(*(set(events[anchor].truth.get(k,[])) for k in ("members","candidates") if isinstance(events[anchor].truth.get(k),list)))
++    group={p for p in group if isinstance(p,str)}
++    people|=group
++    candidates=[]
++    for i,e in events.items():
++        if i in explicit or e.type not in CONTEXT_TYPES:continue
++        shared=keys & _keys(e)
++        both=len(pair)>=2 and pair.issubset(_principals(e))
++        group_pair=len(group & _principals(e))>=2
++        if not shared and not both and not group_pair:continue
++        # For chronology, direct same-entity high-impact context wins.
++        reasons=[f"same_{k}:{v}" for k,v in sorted(shared)]
++        if both:reasons.append("same_principals")
++        if group_pair:reasons.append("group_principals_overlap")
++        score=(10*len(shared)+4*int(both)+2*int(group_pair)+3*int(e.type in STRONG_CONTEXT),
++               e.importance, -abs(e.ts-events[anchor].ts), -i)
++        candidates.append((score,i,reasons))
++    chosen=sorted(candidates,reverse=True)[:max_context]
++    rows=[]
++    for i in sorted(explicit|{i for _,i,_ in chosen}):
++        r=_row(events[i])
++        r["role"]="anchor" if i==anchor else "recorded_reference" if i in explicit else "context_candidate_not_cause"
++        r["context_reasons"]=next((why for _,j,why in chosen if j==i),[])
++        r["state_deltas"]=[{"entity_type":a,"entity":b,"field":f,"old":old,"new":new}
++          for a,b,f,old,new in conn.execute("SELECT entity_type,entity_id,field,old_value,new_value FROM event_deltas WHERE event_id=? ORDER BY delta_id",(i,))
++          if f in STATE_FIELDS and old!=new]
++        rows.append(r)
++    cast=sorted({p for r in rows for p in [x["person"] for x in r["participants"]] if p in people or p in pair})
++    return {"version":"novel_brief_v1","scope":"author_only","anchor":anchor,"through":through,
++            "linked_truncated":truncated,"context_candidates_available":len(candidates),
++            "cast":[_profile(conn,p) for p in cast],"events":rows,"links":links,
++            "warning":"Recorded references are not necessarily causes; context candidates only suggest questions. No invented motives, rules or events are canon. Separate author proposals."}
++
++def request(conn,brief,pov,cutoff):
++    if not 1<=cutoff<=brief["through"]:raise ValueError("scene outside brief time")
++    profile=_profile(conn,pov)
++    ids={r["event"] for r in brief["events"]}
++    # A POV scene must anchor in the permitted evidence packet. It cannot
++    # silently project global facts or events from another observer.
++    if cutoff not in ids:raise ValueError("scene event outside evidence packet")
++    mem=_memories(conn,pov,ids,cutoff)
++    if not any(m["event"]==cutoff for m in mem):
++        raise ValueError("POV has no acquired memory at scene event")
++    # Proper names of source persons are permissible identity labels, not
++    # their internal thoughts; never include other actors' profiles or truth.
++    location=None
++    if any(m["event"]==cutoff and m["source"]=="direct_observation" for m in mem):
++        # The scene location is available only to an actual participant, not
++        # inferred from a story they heard.
++        row=conn.execute("SELECT l.name FROM events e JOIN locations l ON l.id=e.location_id JOIN event_participants p ON p.event_id=e.event_id WHERE e.event_id=? AND p.person_id=?",(cutoff,pov)).fetchone()
++        location=row[0] if row else None
++    return {"version":"novel_scene_request_v1","authority":"candidate_only","pov":profile,
++            "scene_location":location,"cutoff":cutoff,"memories":mem,
++            "instructions":[
++                "寫繁體中文小說場景，不寫分鏡、事件清單、心理學解說。限本人物觀點及此刻知情。",
++                "把場景寫成一個具體慾望受阻後的行動／選擇，讓情緒透過可見動作、停頓和對話表達。開頭承接壓力，結尾留下一個具體狀態變化或未完成的選擇。",
++                "可以用靜態人物原設定構思，但不得把它當成已發生的秘密動機；親歷、轉述與推測保持區別。不要以作者的全知視角確認別人的猜測。不要假造新世界事件。",
++                "可改寫已記錄行為的對白及非實質場景描寫；新增原因、承諾、證據、規則、動作後果，必須放 proposals，不插入正文。素材不足就標出 gap，不用憑空造戲。",
++                "按自然段輸出 paragraphs，每段附支持該段的 memory ID（至少一個），並以 profile_fields 標記引用的自身人物背景欄位（例如 core.wound，沒有則空陣列），可標 adaptation=true。輸出 proposals（獨立假設）與 gaps（不足）。",
++            ],
++            "response_schema":{"paragraphs":[{"text":"小說段落","memory_ids":[1],"profile_fields":["core.want"],"adaptation":True}],
++                               "proposals":["尚未批准的情節或理由"],"gaps":["現有記錄缺少的資訊"]}}
++
++def validate_candidate(req,draft):
++    """Structural provenance only, not semantic entailment or prose quality."""
++    if not isinstance(draft,dict):raise ValueError("candidate must be object")
++    if set(draft)!={"paragraphs","proposals","gaps"}:raise ValueError("unexpected candidate fields")
++    allowed={x["memory"] for x in req["memories"]}
++    paras=draft["paragraphs"]
++    if not isinstance(paras,list) or not paras:raise ValueError("empty candidate")
++    for p in paras:
++        if not isinstance(p,dict) or not {"text","memory_ids","adaptation"}.issubset(p) or set(p)-{"text","memory_ids","adaptation","profile_fields"}:
++            raise ValueError("invalid paragraph fields")
++        if not isinstance(p["text"],str) or not p["text"].strip():raise ValueError("empty paragraph")
++        if type(p["adaptation"]) is not bool:raise ValueError("adaptation must be boolean")
++        fields=p.get("profile_fields",[])
++        if not isinstance(fields,list) or any(not isinstance(f,str) or not f or _path(req["pov"],f.split(".")) is None for f in fields):
++            raise ValueError("paragraph cites unavailable profile field")
++        mids=p["memory_ids"]
++        if not isinstance(mids,list) or not mids or any(type(i) is not int or i not in allowed for i in mids):
++            raise ValueError("paragraph cites unavailable source")
++    for k in ("proposals","gaps"):
++        if not isinstance(draft[k],list) or any(not isinstance(x,str) or not x.strip() for x in draft[k]):
++            raise ValueError(f"invalid {k}")
++    return {"paragraphs":len(paras),"characters":sum(len(p["text"]) for p in paras),
++            "proposals":len(draft["proposals"]),"gaps":len(draft["gaps"]),
++            "status":"structurally_valid_candidate_not_canon"}
+diff --git a/worldstage/narrative/novel_scene.py b/worldstage/narrative/novel_scene.py
+new file mode 100644
+index 0000000..4c71fde
+--- /dev/null
++++ b/worldstage/narrative/novel_scene.py
+@@ -0,0 +1,36 @@
++"""Scene contract that separates chapter intent from factual authority."""
++from __future__ import annotations
++from copy import deepcopy
++
++def attach_plan(req, plan):
++    """Validate a writer's proposed scene plan against its own time-bounded POV.
++
++    Labels are creative direction, not known motives. References are checked
++    structurally; the labels themselves still need editorial semantic review.
++    """
++    if not isinstance(plan,dict) or set(plan)!={"dramatic_question","pressure","turn","hook"}:
++        raise ValueError("invalid scene plan fields")
++    for k in ("dramatic_question","hook"):
++        if not isinstance(plan[k],str) or not plan[k].strip():
++            raise ValueError("empty scene plan label")
++    memories={m["memory"]:m for m in req["memories"]}
++    for k in ("pressure","turn"):
++        v=plan[k]
++        if not isinstance(v,dict) or set(v)!={"label","memory_ids"} or not isinstance(v["label"],str) or not v["label"].strip():
++            raise ValueError("invalid scene plan beat")
++        mids=v["memory_ids"]
++        if not isinstance(mids,list) or not mids or any(type(i) is not int or i not in memories for i in mids):
++            raise ValueError("scene plan cites unavailable source")
++        evs=[memories[i]["event"] for i in mids]
++        if k=="pressure" and not any(e<req["cutoff"] for e in evs):
++            raise ValueError("pressure must have an earlier setup")
++        if k=="turn" and req["cutoff"] not in evs:
++            raise ValueError("turn must cite the focal event")
++    req=deepcopy(req)
++    req["scene_plan_proposal"]=deepcopy(plan)
++    req["instructions"]+= [
++        "scene_plan_proposal 是作者希望讀者感受到的壓力／轉折，不是人物已知的客觀真相。若記憶不能支持它，寫入 gaps 或 proposals，不能硬寫入正文。",
++        "第一段把讀者帶進此刻的處境，後續聚焦壓力、選擇、結果；只使用 scene_plan 尚未預設的合理反應。結尾的 hook 可以是問題，不可斷言尚未發生的事件。",
++        "避免重播上段已揭露內容作為主要新資訊；在新場景中只重提理解後果所需要的片段。",
++    ]
++    return req
+diff --git a/scripts/novel_brief.py b/scripts/novel_brief.py
+new file mode 100644
+index 0000000..71d575e
+--- /dev/null
++++ b/scripts/novel_brief.py
+@@ -0,0 +1,47 @@
++"""Export a read-only author evidence packet and time-bounded prose requests.
++
++Optional manual/injected writer candidate import, without network/provider calls.
++"""
++import argparse,json
++from pathlib import Path
++from contextlib import closing
++from worldstage.world.reader import open_world_reader
++from worldstage.narrative.novel_brief import build,request,validate_candidate
++from worldstage.narrative.novel_scene import attach_plan
++
++def _write(path,data):
++    path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--db",type=Path,required=True)
++    p.add_argument("--anchor",type=int,required=True)
++    p.add_argument("--through",type=int)
++    p.add_argument("--scene",action="append",default=[],help="pov:event")
++    p.add_argument("--plan",type=Path,action="append",default=[],help="scene plan JSON, one per scene in order")
++    p.add_argument("--draft",type=Path,action="append",default=[],help="candidate JSON, one per scene in order")
++    p.add_argument("--out",type=Path,required=True)
++    a=p.parse_args()
++    if a.plan and len(a.plan)!=len(a.scene):p.error("one plan per scene required")
++    if a.draft and len(a.draft)!=len(a.scene):p.error("one draft per scene required")
++    with closing(open_world_reader(a.db)) as c:
++        b=build(c,a.anchor,a.through)
++        entries=[]
++        for i,scene in enumerate(a.scene):
++            pov,eid=scene.rsplit(":",1)
++            req=request(c,b,pov,int(eid))
++            if a.plan:req=attach_plan(req,json.loads(a.plan[i].read_text()))
++            candidate=json.loads(a.draft[i].read_text()) if a.draft else None
++            audit=validate_candidate(req,candidate) if candidate is not None else None
++            entries.append((req,candidate,audit))
++    a.out.mkdir(parents=True,exist_ok=False)
++    _write(a.out/"author-brief.json",b)
++    for i,(req,candidate,audit) in enumerate(entries,1):
++        _write(a.out/f"request-{i}.json",req)
++        if candidate is not None:
++            _write(a.out/f"candidate-{i}.json",candidate)
++            _write(a.out/f"audit-{i}.json",audit)
++    if a.draft:
++        (a.out/"candidate.md").write_text("\n\n".join("\n\n".join(p["text"] for p in d["paragraphs"])
++               for _,d,_ in entries)+"\n",encoding="utf-8")
++if __name__=="__main__":main()
+diff --git a/tests/test_novel_brief.py b/tests/test_novel_brief.py
+new file mode 100644
+index 0000000..8d21e97
+--- /dev/null
++++ b/tests/test_novel_brief.py
+@@ -0,0 +1,101 @@
++import json
++import sqlite3
++import unittest
++from worldstage.narrative.novel_brief import build,request,validate_candidate
++from worldstage.narrative.novel_scene import attach_plan
++
++class NovelBriefTests(unittest.TestCase):
++    def setUp(self):
++        self.c=sqlite3.connect(":memory:")
++        self.c.row_factory=sqlite3.Row
++        self.addCleanup(self.c.close)
++        self.c.executescript("""
++        CREATE TABLE people(id TEXT,name TEXT);
++        INSERT INTO people VALUES ('a','甲'),('b','乙'),('c','丙'),('d','丁');
++        CREATE TABLE character_profiles(person_id TEXT,profile TEXT);
++        INSERT INTO character_profiles VALUES ('c','{"core":{"want":"證實真相"}}');
++        CREATE TABLE events(event_id INTEGER PRIMARY KEY,timestamp INTEGER,type TEXT,location_id TEXT,parent_event_id INTEGER,importance REAL,truth TEXT);
++        CREATE TABLE event_participants(event_id INTEGER,person_id TEXT,role TEXT);
++        CREATE TABLE locations(id TEXT,name TEXT); INSERT INTO locations VALUES ('place','客棧');
++        CREATE TABLE event_deltas(delta_id INTEGER PRIMARY KEY,event_id INTEGER,entity_type TEXT,entity_id TEXT,field TEXT,old_value TEXT,new_value TEXT,delta_value REAL);
++        CREATE TABLE memories(memory_id INTEGER PRIMARY KEY,event_id INTEGER,created_at INTEGER,belief TEXT,source_type TEXT,confidence REAL,source_id TEXT,observer_id TEXT,about_event_id INTEGER);
++        """)
++        self.ev(1,1,"jade_pledged",{"actor":"a","target":"b","object":"x","seat":"office","due_day":7})
++        self.ev(2,9,"succession",{"actor":"d","seat":"office","winner":"d"})
++        self.ev(3,10,"jade_settled",{"actor":"a","target":"b","object":"x","contract":1},1)
++        self.ev(4,11,"steal",{"actor":"a","victim":"b","object":"x","secret":"SECRET","influences":{"loss_choice":{"loss":3}}})
++        self.ev(5,12,"tell",{"actor":"b","target":"c","object":"x","verdict":"FALSE","text":"丁偷了玉","incident":4,"memory_id":2},4)
++        self.ev(6,12,"tell",{"actor":"a","target":"c","object":"x","text":"甲偷了玉"},4)
++        self.ev(7,13,"confession",{"actor":"d","target":"a","outcome":"declined"})
++        self.mem(10,2,9,"丙聽說丁當選","told_by","c",2,"b")
++        self.mem(11,5,12,"丁偷了玉","told_by","c",4,"b")
++        self.mem(12,6,12,"甲偷了玉","told_by","c",4,"a")
++        self.mem(13,4,11,"甲偷了玉","direct_observation","b",4)
++        self.mem(14,5,13,"未來才形成","inference","c",5)
++        self.mem(15,5,12,"未來來源","direct_observation","c",6)
++    def ev(self,i,t,typ,truth,parent=None):
++        self.c.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?)",(i,t,typ,"place",parent,0.8,json.dumps(truth)))
++        for field in ["actor","target","victim"]:
++            if field in truth:self.c.execute("INSERT INTO event_participants VALUES(?,?,?)",(i,truth[field],field))
++    def mem(self,i,e,t,b,s,p,about,by=None):
++        self.c.execute("INSERT INTO memories VALUES(?,?,?,?,?,?,?,?,?)",(i,e,t,b,s,0.7,by,p,about))
++    def test_contract_and_election_context_not_cause(self):
++        b=build(self.c,5)
++        rows={r["event"]:r for r in b["events"]}
++        self.assertEqual(rows[1]["role"],"recorded_reference")
++        self.assertEqual(rows[2]["role"],"context_candidate_not_cause")
++        self.assertIn("same_seat:office",rows[2]["context_reasons"])
++        self.assertNotIn(6,rows)
++        self.assertNotIn(7,rows)
++        self.assertNotIn(2,{x["from"] for x in b["links"]})
++        self.assertTrue(any(x["from"]==3 and x["to"]==4 for x in b["links"]))
++    def test_same_time_future_and_private_truth_excluded(self):
++        b=build(self.c,5,6)
++        req=request(self.c,b,"c",5)
++        self.assertEqual([m["memory"] for m in req["memories"]],[10,11])
++        self.assertEqual(req["memories"][-1]["source"],"told_by")
++        self.assertNotIn("FALSE",str(req))
++        self.assertNotIn("甲偷了玉",str(req))
++        self.assertNotIn("SECRET",str(req))
++        self.assertNotIn("truth_author_only",str(req))
++    def test_pov_does_not_get_another_persons_memory(self):
++        b=build(self.c,5,6)
++        with self.assertRaises(ValueError):request(self.c,b,"a",5)
++        with self.assertRaises(ValueError):request(self.c,b,"c",7)
++    def test_draft_structural_provenance(self):
++        req=request(self.c,build(self.c,5,6),"c",5)
++        good={"paragraphs":[{"text":"她聽說丁偷玉。","memory_ids":[11],"adaptation":True}],"proposals":[],"gaps":[]}
++        self.assertEqual(validate_candidate(req,good)["status"],"structurally_valid_candidate_not_canon")
++        bad_profile={**good,"paragraphs":[{**good["paragraphs"][0],"profile_fields":["core.secret"]}]}
++        with self.assertRaises(ValueError):validate_candidate(req,bad_profile)
++        for mid in [12,13,14,15,True]:
++            bad={**good,"paragraphs":[{**good["paragraphs"][0],"memory_ids":[mid]}]}
++            with self.assertRaises(ValueError):validate_candidate(req,bad)
++    def test_prose_scene_plan_has_earlier_pressure_and_current_turn(self):
++        req=request(self.c,build(self.c,5,6),"c",5)
++        plan={"dramatic_question":"信誰？","pressure":{"label":"聽見選舉結果","memory_ids":[10]},
++              "turn":{"label":"收到證詞","memory_ids":[11]},"hook":"是否查明？"}
++        self.assertIn("scene_plan_proposal",attach_plan(req,plan))
++        self.assertNotIn("scene_plan_proposal",req)
++        for invalid in [{**plan,"pressure":plan["turn"]},{**plan,"turn":plan["pressure"]},
++                        {**plan,"turn":{"label":"未來","memory_ids":[12]}}]:
++            with self.assertRaises(ValueError):attach_plan(req,invalid)
++    def test_non_object_confession_supported(self):
++        self.mem(20,7,13,"丁向甲告白被拒","direct_observation","d",7)
++        b=build(self.c,7)
++        req=request(self.c,b,"d",7)
++        self.assertEqual(req["memories"][-1]["event_type"],"confession")
++    def test_group_context_is_not_a_cause(self):
++        self.ev(8,14,"found_faction",{"actor":"a","members":["a","b","c"],"faction":"new"})
++        self.mem(21,8,14,"甲等人成立一派","direct_observation","a",8)
++        b=build(self.c,8)
++        rows={r["event"]:r for r in b["events"]}
++        self.assertEqual(rows[5]["role"],"context_candidate_not_cause")
++        self.assertIn("group_principals_overlap",rows[5]["context_reasons"])
++        self.assertNotIn(7,rows)
++    def test_small_budget_reports_cutoff(self):
++        b=build(self.c,5,max_linked=1,max_context=0)
++        self.assertTrue(b["linked_truncated"])
++        self.assertEqual([x["event"] for x in b["events"]],[5])
++
++if __name__=="__main__":unittest.main()

@@ -1,0 +1,380 @@
+diff --git a/scripts/plot_p1.py b/scripts/plot_p1.py
+index 960a526..719e237 100644
+--- a/scripts/plot_p1.py
++++ b/scripts/plot_p1.py
+@@ -1,6 +1,7 @@
+ """Plot engine, phase 1: three episodes from one world, pulled along a main line and checked for continuity.
+ 
+     python -m scripts.plot_p1 --dry                         # offline writer: no network, no key, deterministic
++    python -m scripts.plot_p1 --dry --story-cut             # follow a dispute, write story.md alongside the audit
+     python -m scripts.plot_p1 --estimate                    # what the LLM writer would cost, then stop
+     python -m scripts.plot_p1 --llm --max-usd 2             # LLM dialogue (GEMINI_API_KEY), cached; refuses above the cap
+ 
+@@ -20,9 +21,9 @@ from worldstage.agent.llm import DEFAULT_MODEL, build_chain, has_api_key
+ from worldstage.agent.llm_cache import LLMCache
+ from worldstage.agent.volition import VolitionDecider
+ from worldstage.narrative import plot_continuity
+-from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, estimate_cost
++from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, StoryWriter, estimate_cost
+ from worldstage.narrative.ledger import FactLedger
+-from worldstage.producer.plot import episodes, write_all
++from worldstage.producer.plot import episodes, story_cut, write_all
+ from worldstage.producer.spine import BEATS, EPISODE_DAYS, LINES, SpineDirector, fulfil
+ from worldstage.world.db import connect, init_db
+ from worldstage.world.seed import build_world
+@@ -82,6 +83,43 @@ def to_markdown(ledger: FactLedger, eps: list[dict], spine, report: dict, meta:
+     return "\n".join(out) + "\n"
+ 
+ 
++def reader_text(ledger, eps):
++    out = []
++    seen = {}
++    for ep in eps:
++        out.extend([f"## 第 {ep['episode']} 集", ""])
++        if not ep["scenes"]:
++            out.extend(["這一集沒有足夠的前因與後果可供剪輯。", ""])
++        last = None
++        for c in ep["scenes"]:
++            at = (ledger.facts[c.anchor].day + 1, c.location)
++            if at != last:
++                out.extend([f"**第{at[0]}天　{at[1]}**", ""])
++            last = at
++            f = ledger.facts[c.anchor]
++            if f.type == "steal":
++                previous = next((g for g in reversed(seen.values()) if g.type == "accuse" and g.actor == f.target
++                                 and g.target == f.actor and g.truth.get("outcome") == "caught"), None)
++                if previous:
++                    out.extend([f"第{previous.day + 1}天，{previous.summary}，對方認了。", ""])
++            if f.type == "confront" and f.truth.get("tell_event") in seen:
++                source = seen[f.truth["tell_event"]]
++                if source.type == "tell" and source.target == f.actor and source.actor == f.target and source.fact_id in c.recall:
++                    gap = f.day - source.day
++                    out.extend([f"那句話從{ledger.name(f.target)}口中傳出去，隔了{gap}天，又回到了{ledger.name(f.target)}面前。", ""])
++            seen[c.anchor] = f
++            for x in c.lines:
++                if x["speaker"] == NARRATOR:
++                    out.extend([x["text"], ""])
++                else:
++                    speaker = ledger.name(x["speaker"])
++                    if out[-2] == f"{speaker}對{ledger.name(f.target)}說。":
++                        out[-2] = out[-2][:-1] + f"：「{x['text']}」"
++                    else:
++                        out.extend([f"{speaker}：「{x['text']}」", ""])
++    return "\n".join(out)
++
++
+ def main() -> int:
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--seed", type=int, default=701)
+@@ -93,9 +131,12 @@ def main() -> int:
+     g.add_argument("--dry", action="store_true", help="offline writer (the default)")
+     g.add_argument("--llm", action="store_true", help="LLM writer (needs GEMINI_API_KEY)")
+     g.add_argument("--estimate", action="store_true", help="print the LLM writer's estimated cost and stop")
++    ap.add_argument("--story-cut", action="store_true", help="offline single-dispute edit, preserving the original beat audit")
+     ap.add_argument("--model", default=DEFAULT_MODEL)
+     ap.add_argument("--max-usd", type=float, default=2.0)
+     a = ap.parse_args()
++    if a.story_cut and a.llm:
++        ap.error("--story-cut uses the offline writer")
+     out = Path(a.out)
+     out.mkdir(parents=True, exist_ok=True)
+     db = out / "world.db"
+@@ -105,7 +146,7 @@ def main() -> int:
+     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+     ledger = FactLedger(conn)
+     spine = fulfil(conn, BEATS, EPISODE_DAYS)
+-    eps = episodes(ledger, spine, 3, EPISODE_DAYS)
++    eps = (story_cut if a.story_cut else episodes)(ledger, spine, 3, EPISODE_DAYS)
+     cards = [c for ep in eps for c in ep["scenes"]]
+     est = estimate_cost(ledger, cards, a.model)
+     print("estimate", json.dumps(est))
+@@ -126,7 +167,9 @@ def main() -> int:
+         writer = LLMWriter(build_chain(a.model, mode="cache", cache=cache, max_calls=4 * len(cards), use_openrouter=False, retries=2))
+         writer_name = f"LLM（{a.model}）"
+     else:
+-        writer = OfflineWriter()
++        writer = StoryWriter() if a.story_cut else OfflineWriter()
++        if a.story_cut:
++            writer_name = "離線單線剪輯（節拍表保留世界原始配對）"
+     write_all(ledger, eps, writer)
+     binds = {bid: {"event_id": b.event_id, "episode": b.beat.episode, "must_hit": b.beat.must_hit} for bid, b in spine.bindings.items()}
+     report = plot_continuity.summary(plot_continuity.check(ledger, eps, binds, EPISODE_DAYS))
+@@ -135,6 +178,8 @@ def main() -> int:
+     usage = dict(LLM.USAGE, usd=round(LLM.USAGE["input_tokens"] / 1e6 * pin + LLM.USAGE["output_tokens"] / 1e6 * pout, 4))
+     print("usage", json.dumps(usage), "rejected", len(getattr(writer, "rejected", [])), "fallbacks", len(getattr(writer, "fallbacks", [])))
+     meta = {"seed": a.seed, "recipe": a.recipe, "days": a.days, "writer": writer_name}
++    if a.story_cut:
++        (out / "story.md").write_text(reader_text(ledger, eps), encoding="utf-8")
+     (out / "episodes.md").write_text(to_markdown(ledger, eps, spine, report, meta), encoding="utf-8")
+     (out / "episodes.json").write_text(json.dumps({"meta": meta, "estimate": est, "pulls": pulls, "beats": binds,
+                                                    "episodes": [{**ep, "scenes": [asdict(c) for c in ep["scenes"]]} for ep in eps],
+diff --git a/tests/test_plot_engine.py b/tests/test_plot_engine.py
+index 99673c0..4ceecf7 100644
+--- a/tests/test_plot_engine.py
++++ b/tests/test_plot_engine.py
+@@ -11,10 +11,10 @@ from unittest.mock import Mock
+ 
+ from worldstage.agent.volition import VolitionDecider
+ from worldstage.narrative import plot_continuity as PC
+-from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, prompt_for
++from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, StoryWriter, prompt_for
+ from worldstage.narrative.ledger import FactLedger, KnowledgeGate
+ from worldstage.producer.director import Director
+-from worldstage.producer.plot import episodes, write_all
++from worldstage.producer.plot import episodes, story_cut, write_all
+ from worldstage.producer.spine import BEATS, EPISODE_DAYS, SpineDirector, fulfil
+ from worldstage.world.db import connect, init_db
+ from worldstage.world.seed import build_world
+@@ -218,6 +218,40 @@ class PlotEngine(unittest.TestCase):
+         self.assertIn("X3", {i.code for i in issues})
+         self.assertIn(("X1", "E2"), {(i.code, i.where) for i in issues})
+ 
++    def test_dispute_cut_follows_recorded_causes_without_rebinding_beats(self):
++        before = binds(self.spine)
++        cut = story_cut(self.ledger, self.spine)
++        self.assertEqual(cut, story_cut(self.ledger, self.spine))
++        write_all(self.ledger, cut, StoryWriter())
++        self.assertEqual(before, binds(self.spine))
++        issues = PC.check(self.ledger, cut, before, EPISODE_DAYS)
++        self.assertFalse([i for i in issues if i.severity == "severe"])
++        self.assertIn("B3", {i.code for i in issues})  # omitted beats are still reported
++        for ep in cut:
++            self.assertLessEqual(len(ep["scenes"]), 6)
++            for card in ep["scenes"]:
++                if card.beat_id:
++                    self.assertEqual(card.anchor, before[card.beat_id]["event_id"])
++                self.assertTrue(all("本來是" not in line["text"] for line in card.lines))
++        last = cut[-1]["scenes"]
++        theft = next(c for c in last if self.ledger.facts[c.anchor].type == "steal")
++        discovery = next(c for c in last if self.ledger.facts[c.anchor].truth.get("loss_event") == theft.anchor)
++        self.assertIn(theft.anchor, discovery.irony)
++        self.assertFalse(self.ledger.knows(discovery.pov, theft.anchor, discovery.ts))
++        self.assertFalse(any(x["speaker"] == discovery.pov for x in theft.lines))
++        self.assertTrue(any(discovery.anchor in self.ledger.facts[c.anchor].truth.get("depends_on", []) for c in last))
++
++    def test_same_cast_or_future_evidence_cannot_make_a_cut(self):
++        from dataclasses import replace
++        from worldstage.producer.plot import _case
++        a = next(f for f in self.ledger.facts.values() if f.type == "accuse")
++        unrelated = replace(a, truth={"outcome": "caught"})
++        future = next(f for f in self.ledger.facts.values() if f.ts > a.ts and f.type == "tell")
++        self.assertEqual(_case(self.ledger, [unrelated, future], []), [])
++        forged = replace(a, truth={"outcome": "caught", "depends_on": [future.fact_id]})
++        self.assertEqual(_case(self.ledger, [forged, future], []), [])
++        self.assertFalse(story_cut(self.ledger, self.spine, 1, first_day=100)[0]["scenes"])
++
+     # -- the main line -------------------------------------------------------------------------------------------------
+     def test_every_beat_maps_to_a_real_event_of_its_episode(self):
+         for bid, b in self.spine.bindings.items():
+diff --git a/worldstage/narrative/dialogue.py b/worldstage/narrative/dialogue.py
+index 23732b9..d0dfb8f 100644
+--- a/worldstage/narrative/dialogue.py
++++ b/worldstage/narrative/dialogue.py
+@@ -174,3 +174,84 @@ class LLMWriter:
+             prompt += "\n上一版被退回，原因：" + json.dumps(bad, ensure_ascii=False) + "。請改正。"
+         self.fallbacks.append(card.scene_id)
+         return self.fallback.write(ledger, card, gate)
++
++
++def _reported_words(f, a, b):
++    # Keep the difference between small talk, coldness and open hostility audible.
++    words = _address(f.claim_text, a, b)
++    return (words.replace("敵意地質問", "氣勢洶洶地質問").replace("冷淡地對", "冷冰冰地對")
++            .replace("親切地對", "和和氣氣地對"))
++
++
++class StoryWriter(OfflineWriter):
++    """A short offline cut. Show the reported words, the answer, and the direction of the loss of trust."""
++    name = "story"
++
++    def write(self, ledger: FactLedger, card: SceneCard, gate: KnowledgeGate) -> list[dict]:
++        f = ledger.facts[card.anchor]
++        a, b = ledger.name(f.actor), ledger.name(f.target)
++        t = f.truth
++        intro = f.summary + "。"
++        speech = []
++        if f.type == "talk":
++            topic = {"tea": "茶", "herbs": "藥草"}.get(t.get("topic"))
++            tone = {"neutral": "平平常常", "cold": "冷淡", "warm": "親切", "hostile": "帶著敵意"}.get(t.get("tone"))
++            if topic and tone:
++                intro = f"{a}跟{b}談的是{topic}，語氣{tone}。"
++        elif f.type == "steal" and f.target and not ledger.knows(f.target, f.fact_id, f.ts):
++            intro += f"{b}當時並不知情。"
++        elif f.type == "notice_missing" and t.get("suspect"):
++            intro += f"{a}懷疑的是{b}。"
++        elif f.type == "tell":
++            intro = f"{a}轉告{b}時，已經記岔了。" if t.get("misremembered") else f"{a}對{b}說。"
++            speech.append((f.actor, _reported_words(f, a, b) + "。"))
++        elif f.type in ("confront", "accuse"):
++            words = _reported_words(f, a, b)
++            outcome = t.get("outcome")
++            if f.type == "confront":
++                source = ledger.facts.get(t.get("tell_event"))
++                if source and source.type == "confront" and source.actor == f.target and source.target == f.actor:
++                    intro = f"這回，換{a}問{b}。"
++                question = f"你說{words}。當真？"
++                if t.get("tell_event") in card.recall:
++                    question = f"上回你說，{words}。這話你還認嗎？"
++                elif (t.get("dilemma") or {}).get("serves", {}).get("truth"):
++                    question = f"我只問一句。{words}，你敢說這是實話？"
++                elif outcome == "inconclusive":
++                    question = f"{words}，這話怎麼證明？"
++                speech.append((f.actor, question))
++            else:
++                speech.append((f.actor, f"{words}，對不對？"))
++            reply = {"misinformed": "我知道的就這些。難道我也弄錯了？", "unfounded": "這句話是真的。你不信我？",
++                     "distortion_exposed": "……是我把話說重了。", "false": "你冤枉了我。", "caught": "……是。",
++                     "inconclusive": "這件事，還說不清。", "denied": "我沒拿。", "lie_exposed": "我騙了你。"}.get(t.get("outcome"))
++            if reply:
++                speech.append((f.target, reply))
++        else:
++            return [x for x in super().write(ledger, card, gate) if x["kind"] != "inner"]
++
++        out = [dict(_narration(ledger, card), text=intro)]
++        for speaker, text in speech:
++            uses = [card.anchor]
++            if speaker == f.actor and t.get("tell_event") in card.recall:
++                uses.append(t["tell_event"])
++            if speaker in card.cast and ledger.knows(speaker, card.anchor, card.ts):
++                out.append({"speaker": speaker, "text": text, "uses": uses, "kind": "say"})
++        if f.type in ("confront", "accuse"):
++            # Consequences are read by the narrator. A witness's private attitude is not dialogue knowledge.
++            row = ledger.conn.execute(
++                "SELECT entity_id FROM event_deltas WHERE event_id=? AND entity_type='relationship' AND field='trust' "
++                "AND old_value-new_value >= 0.1 ORDER BY old_value-new_value DESC, entity_id LIMIT 1", (f.fact_id,)).fetchone()
++            if row:
++                who, toward = row[0].split(":", 1)
++                who, toward = ledger.name(who), ledger.name(toward)
++                if outcome == "false":
++                    cost = f"{b}受了冤。{who}也不像先前那樣信{toward}了。"
++                elif outcome == "unfounded":
++                    cost = f"話是真的。可從這一刻起，{who}更難相信{toward}了。"
++                elif outcome == "caught":
++                    cost = f"這一聲「是」之後，{who}還能信{toward}幾分？"
++                else:
++                    cost = f"{who}對{toward}的信任薄了幾分。"
++                out.append(dict(_narration(ledger, card), text=cost))
++        return out
+diff --git a/worldstage/narrative/scene_cards.py b/worldstage/narrative/scene_cards.py
+index cf0329f..42aa5e6 100644
+--- a/worldstage/narrative/scene_cards.py
++++ b/worldstage/narrative/scene_cards.py
+@@ -76,8 +76,14 @@ def _turn(ledger: FactLedger, f: Fact) -> dict | None:
+ 
+ 
+ def card_for(ledger: FactLedger, fact: Fact, scene_id: str, episode: int, line: str, beat_id: str | None, pov: str,
+-             story_people: set[str], first_day_of_episode: int) -> SceneCard | None:
++             story_people: set[str], first_day_of_episode: int, *, evidence: bool = False) -> SceneCard | None:
+     turn = _turn(ledger, fact)
++    if evidence and fact.type in ("misplace", "steal", "take"):
++        turn = {"field": "possession", "before": "原處", "after": "遺失" if fact.type == "misplace" else "被拿走"}
++    if evidence and fact.type == "notice_missing":
++        turn = {"field": "discovery", "before": "尚未發現", "after": "察覺失物"}
++    if evidence and fact.truth.get("outcome") == "false":
++        turn = {"field": "outcome", "before": "起疑", "after": "錯怪了人"}
+     if turn is None:
+         return None                              # nothing turns: not a scene
+     names = {"actor": ledger.name(fact.actor), "target": ledger.name(fact.target) if fact.target else "對方"}
+diff --git a/worldstage/producer/plot.py b/worldstage/producer/plot.py
+index b1add2b..2968165 100644
+--- a/worldstage/producer/plot.py
++++ b/worldstage/producer/plot.py
+@@ -59,3 +59,98 @@ def write_all(ledger: FactLedger, eps: list[dict], writer) -> None:
+     for ep in eps:
+         for c in ep["scenes"]:
+             c.lines = writer.write(ledger, c, gate)
++
++
++def _sources(f):
++    """Only recorded decision inputs and a recorded loss. A shared person or a generic event parent is insufficient."""
++    ids = list(f.truth.get("depends_on") or ())
++    if f.type == "notice_missing" and f.truth.get("loss_event"):
++        ids.append(f.truth["loss_event"])
++    return ids
++
++
++def _case(ledger, window, shown):
++    """Edit backwards from a costly decision. Never consult this cut while the world is running."""
++    available = {f.fact_id: f for f in window if f.actor and f.type in
++                 ("accuse", "confront", "tell", "talk", "notice_missing", "steal", "misplace", "take", "shove")}
++    prior = {c.anchor for c in shown}
++    limit = 6
++    candidates = []
++    for end in available.values():
++        if end.type not in ("accuse", "confront") or not end.truth.get("outcome"):
++            continue
++        chain = {end.fact_id: end}
++        earlier = set()
++        # Breadth first, reserving room for the immediate evidence on both sides of a dispute.
++        queue = [end]
++        while queue:
++            child = queue.pop(0)
++            for fid in _sources(child):
++                f = ledger.facts.get(fid)
++                if f is None or (f.ts, fid) >= (child.ts, child.fact_id):
++                    continue
++                if f.type == "talk" and child.truth.get("incident") != fid:
++                    continue  # a separate conversation used as evidence is not the original exchange
++                if fid in prior:
++                    earlier.add(fid)
++                elif fid in available and fid not in chain and len(chain) < limit:
++                    chain[fid] = f
++                    queue.append(f)
++        if len(chain) == 1 and not earlier:
++            continue
++        # Rank a choice with visible consequences above an isolated high-importance exchange.
++        dilemma = sum(bool(f.truth.get("dilemma")) for f in chain.values())
++        reversal = any(f.type == "confront" and (f.actor, f.target) == (end.target, end.actor)
++                       for f in chain.values() if f is not end)
++        exposed = any(f.type == "steal" for f in chain.values())
++        score = (end.type == "accuse", exposed, dilemma, len(earlier), reversal, end.importance, len(chain), -end.fact_id)
++        candidates.append((score, chain, end))
++    if not candidates:
++        return []
++    _, chain, end = max(candidates, key=lambda item: item[0])
++    # Plant the protagonist's own retelling when someone will later challenge them over that very utterance.
++    challenged = {f.truth.get("tell_event") for f in ledger.facts.values() if f.type == "confront" and f.ts > end.ts}
++    for f in available.values():
++        if len(chain) >= limit:
++            break
++        if (f.type == "tell" and f.actor == end.actor and f.fact_id in challenged
++                and f.ts < end.ts and set(_sources(f)) & chain.keys()):
++            # The retelling must come from one of the actual reports, not just the incident they describe.
++            if any(chain[s].type == "tell" for s in _sources(f) if s in chain):
++                chain[f.fact_id] = f
++    # Keep a counter-question, or the other side of the very same disputed report.
++    for f in available.values():
++        if len(chain) >= limit:
++            break
++        if f.type == "confront" and (end.fact_id in _sources(f) or
++                (f.actor == end.actor and f.ts < end.ts and f.truth.get("incident") == end.truth.get("incident")
++                 and any(s in prior and ledger.facts[s].type == "tell" for s in set(_sources(f)) & set(_sources(end))))):
++            chain[f.fact_id] = f
++    return sorted(chain.values(), key=lambda f: (f.ts, f.fact_id))
++
++
++def story_cut(ledger: FactLedger, spine: SpineResult, n_episodes: int = 3, episode_days: int = EPISODE_DAYS,
++              first_day: int = 0) -> list[dict]:
++    """A single dispute per episode, with an honest empty cut when there is no evidence. Original beat audit stays intact."""
++    out, shown = [], []
++    beats = {b.event_id: bid for bid, b in spine.bindings.items() if b.event_id is not None}
++    for n in range(1, n_episodes + 1):
++        lo = first_day + (n - 1) * episode_days
++        hi = lo + episode_days - 1
++        scenes = []
++        for f in _case(ledger, ledger.window(lo, hi), shown):
++            card = card_for(ledger, f, f"E{n}S{len(scenes) + 1}-A", n, "A", beats.get(f.fact_id), f.actor, set(), lo,
++                            evidence=True)
++            if card is None:
++                continue
++            audience_for(ledger, card, shown)
++            # Only carry over the actual evidence. The victim can be unaware even if listed as a participant.
++            card.recall = [c.anchor for c in shown if c.episode < n and c.anchor in _sources(f)
++                           and c.anchor in card.known.get(card.pov, [])][-2:]
++            card.irony = [fid for fid in card.irony if fid in _sources(f) or
++                          (ledger.facts[fid].type == "steal" and ledger.facts[fid].truth.get("object")
++                           and ledger.facts[fid].truth["object"] == f.truth.get("object"))]
++            scenes.append(card)
++            shown.append(card)
++        out.append({"episode": n, "first_day": lo, "last_day": hi, "scenes": scenes})
++    return out

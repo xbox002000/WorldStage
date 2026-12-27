@@ -11,8 +11,16 @@ from worldstage.world.mechanics.base import Mechanic
 
 def build(spec: MechanicSpec) -> Mechanic:
     from worldstage.world.mechanics.rebirth import Rebirth
+    from worldstage.world.mechanics.jade import Jade
     from worldstage.world.mechanics.system import QuestSystem
-    table = {"rebirth": Rebirth, "system": QuestSystem}
+    from worldstage.world.mechanics.loss_choice import LossChoice
+    if spec.id == "reclaim_v1":
+        from worldstage.world.mechanics.reclaim import Reclaim
+        return Reclaim(spec)
+    if spec.id == "joint_loss_v1":
+        from worldstage.world.mechanics.joint_loss import JointLoss
+        return JointLoss(spec)
+    table = {"rebirth": Rebirth, "system": QuestSystem, "jade_v1": Jade, "loss_choice_v1": LossChoice}
     if spec.id not in table:
         raise ValueError(f"unknown mechanic {spec.id!r}")
     return table[spec.id](spec)

@@ -1,0 +1,6 @@
+r24fix-*/
+replay-r25/*.db
+replay-r25/*.db-wal
+replay-r25/*.db-shm
+replay-r25/*.lock/
+**/__pycache__/

@@ -1,0 +1,540 @@
+diff --git a/scripts/loss_trials.py b/scripts/loss_trials.py
+index c988bd1..61abf37 100644
+--- a/scripts/loss_trials.py
++++ b/scripts/loss_trials.py
+@@ -28,9 +28,16 @@ def run(path, seed, enabled, days, gift=None):
+         if gift:
+             choice = MechanicSpec("loss_choice_v1", "character", params={"gift": gift})
+             pack = NarrativeMechanicPack("jade_gift_v1", [*PACK.mechanics, choice])
++        joint = gift in ("joint", "masked")
++        if joint:
++            choice = MechanicSpec("joint_loss_v1", "character", params={"mode": gift})
++            pack = NarrativeMechanicPack("jade_joint_v1", [*PACK.mechanics, choice])
+         record_pack(conn,pack,0)
+         d=VolitionDecider(seed)
+-        Simulation(conn,d,d,set(),feed="synthetic_v1",producer=SpineDirector("greedy",seed)).run(days)
++        sim = Simulation(conn,d,d,set(),feed="synthetic_v1",producer=SpineDirector("greedy",seed))
++        sim.run(days)
++        if joint:
++            (path/"turns.json").write_text(json.dumps(sim.mechanics[-1].turns, ensure_ascii=False, indent=2)+"\n")
+         errors=audit(conn)
+         if errors: raise ValueError(errors)
+         data=[]
+@@ -49,7 +56,12 @@ def main():
+     ap=argparse.ArgumentParser(description=__doc__)
+     ap.add_argument("--seed",type=int,required=True);ap.add_argument("--out",type=Path,required=True);ap.add_argument("--days",type=int,default=12)
+     ap.add_argument("--gift-history", action="store_true", help="paired R8 and signed appraisal with identical gift history")
++    ap.add_argument("--joint-loss", action="store_true", help="R9 plus paired masked and joint decisions")
+     a=ap.parse_args()
++    if a.joint_loss:
++        for mode in ("use", "masked", "joint"):
++            run(a.out / mode, a.seed, True, a.days, mode)
++        return
+     if a.gift_history:
+         for mode in ("observe", "use"):
+             run(a.out / mode, a.seed, True, a.days, mode)
+diff --git a/tests/test_joint_loss.py b/tests/test_joint_loss.py
+new file mode 100644
+index 0000000..88f0c3f
+--- /dev/null
++++ b/tests/test_joint_loss.py
+@@ -0,0 +1,121 @@
++"""Synthetic fixtures test permissions and dispatch, not reader outcomes."""
++import unittest
++from unittest.mock import patch
++
++from worldstage.agent.volition import VolitionDecider
++from worldstage.contracts.mechanic import MechanicSpec
++from worldstage.world.db import connect, init_db
++from worldstage.world.domains.factions import _idx
++from worldstage.world.events import Change, EventSpec, MemorySpec, apply_event
++from worldstage.world.intent import Intent
++from worldstage.world.mechanics.gifts import build_gift_world
++from worldstage.world.mechanics.jade import Jade, PACK, DUE
++from worldstage.world.mechanics.joint_loss import JointLoss, menu, pick
++from worldstage.world.mechanics.loss_choice import context
++from worldstage.world.simulation import Simulation
++from worldstage.world.state import audit
++
++NOW = 1440 * DUE
++OBJ = "watch_jun"
++
++
++class Joint(unittest.TestCase):
++    def setUp(self):
++        self.c = c = connect()
++        self.addCleanup(c.close)
++        init_db(c, 41)
++        build_gift_world(c, 41)
++        j = Jade(PACK.mechanics[0])
++        j.on_dawn(c,0)
++        j.on_dawn(c,DUE)
++        self.m = JointLoss(MechanicSpec("joint_loss_v1","character",params={"mode":"joint"}))
++        self.d = VolitionDecider(41)
++        self.actions = [(0.2,None),(0.4,Intent("jun","steal",OBJ)),(0.5,Intent("jun","steal","wallet_ming"))]
++
++    def tearDown(self):
++        self.assertEqual(audit(self.c), [])
++
++    def options(self, when=NOW):
++        self.ctx = context(self.c,"jun",when,joint=True)
++        rows = menu(self.c,"jun",when,self.ctx,self.actions)
++        return {("idle" if not it else it.target if it.action=="steal" else it.action):(a,b) for it,a,b in rows}
++
++    def previous(self, outcome, remembered=True):
++        c = context(self.c,"jun",NOW,joint=True)
++        return apply_event(self.c,EventSpec(NOW,"loss_decision","decision",
++            truth=dict(actor="jun",target="ming",object=OBJ,loss=c["loss"],context=c,outcome=outcome),
++            memories=[MemorySpec("jun",outcome,1.0)] if remembered else []))
++
++    def test_menu_keeps_daily_and_only_adjusts_same_item(self):
++        opts = self.options()
++        self.assertEqual(opts["idle"],(.2,.2))
++        self.assertEqual(opts["wallet_ming"],(.5,.5))
++        self.assertNotEqual(*opts[OBJ])
++        self.assertTrue({"defer","offer","abandon"} <= opts.keys())
++        self.assertIsNone(context(self.c,"hao",NOW,joint=True))
++
++    def test_giving_up_is_not_a_timer(self):
++        eid = self.previous("abandon")
++        opts = self.options(NOW+5000)
++        self.assertEqual(set(opts),{"idle","wallet_ming"})
++        self.assertEqual(self.ctx["prior"]["event"],eid)
++        self.assertIsNone(self.ctx["improved_by"])
++
++    def test_reopen_only_affordable_route_with_dated_evidence(self):
++        self.previous("abandon")
++        eid = apply_event(self.c,EventSpec(NOW+5,"work","rule",changes=[Change("person","jun","money_cents",delta=4000)]))
++        opts = self.options(NOW+1600)
++        self.assertIn("offer",opts)
++        self.assertNotIn(OBJ,opts)
++        self.assertEqual(self.ctx["improved_by"],eid)
++
++    def test_rejection_no_identical_bid(self):
++        eid = self.previous("refused")
++        self.assertNotIn("offer",self.options(NOW+3000))
++        self.assertEqual(self.ctx["refused"]["event"],eid)
++
++    def test_unknown_refusal_has_no_effect(self):
++        self.previous("refused",False)
++        self.assertIn("offer", self.options(NOW+1))
++        self.assertIsNone(self.ctx["refused"])
++
++    def test_separation_and_planning(self):
++        apply_event(self.c,EventSpec(NOW,"move","rule",changes=[Change("person","ming","location_id",value="inn")]))
++        opts = self.options()
++        self.assertIn("seek",opts)
++        self.assertNotIn("offer",opts)
++        self.assertNotIn(OBJ,opts)
++
++    def test_only_live_remembered_word(self):
++        normal = self.options()[OBJ]
++        vote = _idx(self.c,"ming")
++        apply_event(self.c,EventSpec(NOW,"campaign","rule",truth=dict(actor="ming",target="jun",endorsed=True),
++            memories=[MemorySpec("jun","應允",1.0)],changes=[Change("var","vote.jun","value",delta=vote)]))
++        self.assertLess(self.options()[OBJ][0],normal[0])
++        apply_event(self.c,EventSpec(NOW,"fixture","rule",changes=[Change("var","vote.jun","value",delta=-vote)]))
++        self.assertEqual(self.options()[OBJ],normal)
++
++    def test_actual_steal_uses_kernel_changes_possession_only(self):
++        sim = Simulation(self.c,self.d,self.d,set(),mechanics=[self.m])
++        with patch.object(self.d,"scored",return_value=[(0,None),(10,Intent("jun","steal",OBJ))]):
++            sim._decide("jun",NOW)
++        row = self.c.execute("SELECT owner_person_id,rightful_owner_id FROM objects WHERE id=?",(OBJ,)).fetchone()
++        self.assertEqual(tuple(row),("jun","ming"))
++        self.assertIsNotNone(self.c.execute("SELECT 1 FROM events WHERE type='steal' AND json_extract(truth,'$.influences.loss_choice.loss') IS NOT NULL").fetchone())
++
++    def test_no_obligation_to_act(self):
++        with patch.object(self.d,"scored",return_value=[(20,None)]):
++            self.assertEqual(self.m.contest(self.c,"jun",NOW,self.d),(None,None))
++        self.assertEqual(pick([1,1],.1,.35)[0],0)
++
++    def test_witness_does_not_guess_again_or_recover_from_unrelated_accusation(self):
++        from worldstage.world.items import missing_items
++        sim = Simulation(self.c,self.d,self.d,set(),mechanics=[self.m])
++        with patch("worldstage.world.rules.OWNER_NOTICES_THEFT", 2.0):
++            sim._apply(Intent("jun","steal",OBJ),NOW,"decision")
++        self.assertNotIn(OBJ,[x["id"] for x in missing_items(self.c,"ming")])
++        for obj in (None,OBJ):
++            eid=apply_event(self.c,EventSpec(NOW,"accuse","rule",
++                truth=dict(actor="ming",target="tao",object=obj,outcome="caught")))
++            sim._after(eid)
++            self.assertTrue(self.c.execute("SELECT 1 FROM goals WHERE person_id='ming' AND object=? AND kind='recover' AND status='active'",(OBJ,)).fetchone())
+diff --git a/worldstage/world/goals.py b/worldstage/world/goals.py
+index 3f8508e..bc43c0f 100644
+--- a/worldstage/world/goals.py
++++ b/worldstage/world/goals.py
+@@ -193,7 +193,7 @@ class GoalWriter:
+ 
+ 
+ # -- after an event -------------------------------------------------------------------------------------------------
+-def after_event(conn: sqlite3.Connection, event_id: int) -> list[EventSpec]:
++def after_event(conn: sqlite3.Connection, event_id: int, *, exact_recovery=False) -> list[EventSpec]:
+     if not has_goals(conn):
+         return []
+     e = conn.execute("SELECT * FROM events WHERE event_id = ?", (event_id,)).fetchone()
+@@ -218,8 +218,13 @@ def after_event(conn: sqlite3.Connection, event_id: int) -> list[EventSpec]:
+     elif kind == "accuse":
+         outcome, trait_b = t.get("outcome"), _traits(conn, b)
+         mine = [g for g in goals_of(conn, a) if g["kind"] in ("recover", "expose") and (not obj or g["object"] == obj)]
++        if exact_recovery:
++            mine = [g for g in mine if obj and g["object"]==obj]
+         if outcome == "caught":
+             for g in mine:
++                if exact_recovery and g["kind"]=="recover" and not conn.execute(
++                        "SELECT 1 FROM objects WHERE id=? AND owner_person_id=?", (obj,a)).fetchone():
++                    continue
+                 w.status(g, "completed", "人贓俱獲", day)
+             secret = find(conn, b, "keep_secret")
+             if secret is not None and secret["object"].split(":")[-1] == (obj or ""):
+diff --git a/worldstage/world/mechanics/__init__.py b/worldstage/world/mechanics/__init__.py
+index 026a5a6..67402f9 100644
+--- a/worldstage/world/mechanics/__init__.py
++++ b/worldstage/world/mechanics/__init__.py
+@@ -14,6 +14,9 @@ def build(spec: MechanicSpec) -> Mechanic:
+     from worldstage.world.mechanics.jade import Jade
+     from worldstage.world.mechanics.system import QuestSystem
+     from worldstage.world.mechanics.loss_choice import LossChoice
++    if spec.id == "joint_loss_v1":
++        from worldstage.world.mechanics.joint_loss import JointLoss
++        return JointLoss(spec)
+     table = {"rebirth": Rebirth, "system": QuestSystem, "jade_v1": Jade, "loss_choice_v1": LossChoice}
+     if spec.id not in table:
+         raise ValueError(f"unknown mechanic {spec.id!r}")
+diff --git a/worldstage/world/mechanics/joint_loss.py b/worldstage/world/mechanics/joint_loss.py
+new file mode 100644
+index 0000000..038d064
+--- /dev/null
++++ b/worldstage/world/mechanics/joint_loss.py
+@@ -0,0 +1,157 @@
++"""One Volition turn. Loss choices compete with, never precede, ordinary intents."""
++import json
++import math
++from dataclasses import replace
++
++from worldstage.agent.trace import build
++from worldstage.agent.volition import VolitionDecider, seizure
++from worldstage.world.attention import var, world_seed
++from worldstage.world.domains.factions import _idx
++from worldstage.world.intent import Intent, validate
++from worldstage.world.mechanics.gifts import meaning
++from worldstage.world.mechanics.loss_choice import LossChoice, context, scores_for
++from worldstage.world.profiles import profile
++from worldstage.world.rng import rng
++from worldstage.world.state import WorldError
++
++
++def sources(conn, actor, c, now):
++    """Only direct memories of one's own choices, and one's own still-live word."""
++    prior = conn.execute("""
++        SELECT e.event_id,e.timestamp,e.truth,m.memory_id FROM events e
++        JOIN memories m ON m.event_id=e.event_id AND m.about_event_id=e.event_id
++        WHERE e.type='loss_decision' AND m.observer_id=? AND m.source_type='direct_observation'
++          AND m.created_at<=? AND m.confidence>=0.8 AND json_extract(e.truth,'$.actor')=?
++          AND json_extract(e.truth,'$.object')=? AND json_extract(e.truth,'$.loss')=?
++        ORDER BY e.event_id DESC""", (actor,now,actor,c["object"],c["loss"])).fetchall()
++    records = []
++    for eid, ts, raw, mid in prior:
++        t = json.loads(raw)
++        records.append(dict(event=eid, memory=mid, time=ts, outcome=t["outcome"],
++                            available=t["context"]["available"], down=t["context"]["down"]))
++    word = None
++    if var(conn, "vote."+actor) == _idx(conn,c["owner"]):
++        row = conn.execute("""
++            SELECT e.event_id,m.memory_id FROM events e JOIN memories m USING(event_id)
++            WHERE e.type='campaign' AND json_extract(e.truth,'$.endorsed')=1
++              AND json_extract(e.truth,'$.target')=? AND json_extract(e.truth,'$.actor')=?
++              AND m.observer_id=? AND m.about_event_id=e.event_id
++              AND m.source_type='direct_observation' AND m.created_at<=? AND m.confidence>=0.8
++            ORDER BY e.event_id DESC LIMIT 1""", (actor,c["owner"],actor,now)).fetchone()
++        if row:
++            word = dict(event=row[0],memory=row[1])
++    return records, word
++
++
++def improved(conn, actor, c, old, now):
++    """A real inflow since giving up AND a materially better down payment now."""
++    if not old or c["price"] is None:
++        return None
++    previous = max(0, old["available"] - c["reserve"])
++    if c["down"] < previous + max(1000, c["value"]//10):
++        return None
++    row = conn.execute("""
++        SELECT d.event_id FROM event_deltas d JOIN events e USING(event_id)
++        WHERE d.entity_type='person' AND d.entity_id=? AND d.field='money_cents'
++          AND d.delta_value>0 AND d.event_id>? AND e.timestamp<=?
++        ORDER BY d.event_id DESC LIMIT 1""", (actor, old["event"], now)).fetchone()
++    return row[0] if row else None
++
++
++def pick(scores, draw, temperature):
++    weights = [math.exp(v/temperature) for v in scores]
++    total = sum(weights)
++    mark, cum = draw*total, 0
++    for i, w in enumerate(weights):
++        cum += w
++        if mark < cum:
++            break
++    return i, [w/total for w in weights]
++
++
++def menu(conn, actor, now, c, ordinary):
++    records, word = sources(conn, actor, c, now)
++    last = records[0] if records else None
++    refusal = next((r for r in records if r["outcome"]=="refused"), None)
++    stopped = last and last["outcome"]=="abandon"
++    reopen = improved(conn, actor, c, last, now) if stopped else None
++    gift = meaning(conn,actor,c["object"],c["loss"],now)
++    c.update(gift=gift, use_gift=True, prior=last, refused=refusal, word=word, improved_by=reopen)
++    held = conn.execute("SELECT owner_person_id FROM objects WHERE id=?", (c["object"],)).fetchone()[0]
++    due = not last or now-last["time"]>=1440
++    if held == actor:
++        return None
++    values = profile(conn,actor).values
++    fair = values.get("fairness",0.5)
++    word_cost = values.get("loyalty",fair) if word else 0
++    pull = c["salience"] + (gift["adjustment"] if gift else 0)
++    options = []
++    for score, it in ordinary:
++        if it and it.target==c["object"] and it.action in ("steal","take"):
++            if stopped:
++                continue  # a better cash offer only reopens the lawful route
++            try:
++                validate(conn,it)
++            except WorldError:
++                continue
++            if it.action=="steal" and held==c["owner"]:
++                # Same fairness cost as world.values, plus a live commitment.
++                options.append((it,score+pull-0.8*fair-word_cost,score))
++                continue
++        options.append((it,score,score))
++    if due and (not stopped or reopen) and not (c["planned"] and c["price"] is None):
++        base = scores_for(c, True, mask_gift=True)
++        for action, score in scores_for(c).items():
++            if stopped and action!="offer":
++                continue
++            if action=="offer" and refusal and c["down"]<=refusal["down"]:
++                # A personally refused, unimproved offer gets no free daily reroll.
++                continue
++            options.append((Intent(actor,action,c["object"],reason="joint_loss"),score,base[action]))
++    return options
++
++
++class JointLoss(LossChoice):
++    exact_recovery = True
++
++    def __init__(self, spec):
++        super().__init__(spec)
++        self.turns = []  # offline audit only, never read by agents
++
++    def contest(self, conn, actor, now, decider):
++        if not isinstance(decider,VolitionDecider):
++            raise WorldError("joint_loss_v1 requires VolitionDecider")
++        c = context(conn,actor,now,joint=True)
++        if not c or seizure(conn,actor,now) is not None:
++            return None
++        options = menu(conn,actor,now,c,decider.scored(conn,actor,now))
++        if not options:
++            return None
++        intents, full, masked = zip(*options)
++        draw = rng(world_seed(conn),now,actor,"volition_pick").random()
++        i, probs = pick(full,draw,decider.temperature)
++        j, neutral = pick(masked,draw,decider.temperature)
++        use = self.spec.params["mode"]=="joint"
++        at, alt = (i,j) if use else (j,i)
++        names = [it.action if it else "idle" for it in intents]
++        trace = dict(actor=actor, time=now, context=c, draw=draw, temperature=decider.temperature,
++                     options=[dict(action=n,target=it.target if it else None,full=v,masked=w)
++                              for n,it,v,w in zip(names,intents,full,masked)],
++                     full=i, masked=j, selected=at, prior_revision=conn.execute("SELECT MAX(event_id) FROM events").fetchone()[0])
++        self.turns.append(trace)
++        chosen = intents[at]
++        if chosen is None:
++            return None, None
++        if chosen.reason=="joint_loss":
++            def group(dist):
++                return {n:round(sum(p for a,p in zip(names,dist) if a==n),8) for n in dict.fromkeys(names)}
++            actual, other = (probs,neutral) if use else (neutral,probs)
++            eid = self.resolve(conn,actor,now,c,names[at],group(actual),draw,names[alt],group(other),
++                               "joint",dict(full=names[i],masked=names[j],prior_revision=trace["prior_revision"]))
++            return eid, None
++        scores = list(zip(full if use else masked,intents))
++        info = build(conn,actor,scores,chosen,decider.temperature,now)
++        if chosen.action=="steal" and chosen.target==c["object"] and full[at]!=masked[at]:
++            info["loss_choice"] = dict(loss=c["loss"],memory=c["memory"],gift=c["gift"],word=c["word"],
++                                       prior=c["prior"],refused=c["refused"],applied=use,draw=draw)
++        return None, replace(chosen,trace=info)
+diff --git a/worldstage/world/mechanics/loss_choice.py b/worldstage/world/mechanics/loss_choice.py
+index 4474039..f968779 100644
+--- a/worldstage/world/mechanics/loss_choice.py
++++ b/worldstage/world/mechanics/loss_choice.py
+@@ -14,7 +14,7 @@ from worldstage.world.profiles import profile
+ from worldstage.world.rng import rng
+ 
+ 
+-def context(conn, actor, now):
++def context(conn, actor, now, *, joint=False):
+     """Latest still-relevant directly known transfer, never a hidden transfer."""
+     rows = conn.execute("""
+       SELECT d.event_id,d.entity_id,d.new_value,MIN(m.memory_id),e.truth
+@@ -31,13 +31,20 @@ def context(conn, actor, now):
+           AND x.event_id>d.event_id AND x.old_value IS NOT x.new_value)
+       GROUP BY d.event_id,d.entity_id,d.new_value ORDER BY d.event_id DESC,d.entity_id
+     """,(actor,actor,now,now)).fetchall()
++    direct = """ AND EXISTS (SELECT 1 FROM memories z WHERE z.event_id=events.event_id
++          AND z.about_event_id=events.event_id AND z.source_type='direct_observation'
++          AND z.confidence>=0.8 AND z.observer_id=json_extract(events.truth,'$.actor')
++          AND z.created_at=events.timestamp)""" if joint else ""
+     for loss, obj, owner, mem, raw in rows:
++        if joint and not conn.execute("SELECT 1 FROM memories WHERE memory_id=? AND about_event_id=?",
++                                      (mem,loss)).fetchone():
++            continue
+         prior = conn.execute("""SELECT timestamp,truth FROM events WHERE type='loss_decision'
+              AND json_extract(truth,'$.actor')=? AND json_extract(truth,'$.loss')=?
+-             AND json_extract(truth,'$.object')=? ORDER BY event_id DESC LIMIT 1""",
++             AND json_extract(truth,'$.object')=?""" + direct + " ORDER BY event_id DESC LIMIT 1",
+              (actor,loss,obj)).fetchone()
+         last = json.loads(prior[1]) if prior else None
+-        if last and (last["outcome"] in ("abandon","bought") or now-prior[0]<1440):
++        if not joint and last and (last["outcome"] in ("abandon","bought") or now-prior[0]<1440):
+             continue
+         person=conn.execute("SELECT * FROM people WHERE id=?",(actor,)).fetchone()
+         seller=conn.execute("SELECT * FROM people WHERE id=?",(owner,)).fetchone()
+@@ -59,7 +66,7 @@ def context(conn, actor, now):
+         refused=conn.execute("""SELECT timestamp,truth FROM events WHERE type='loss_decision'
+             AND json_extract(truth,'$.actor')=? AND json_extract(truth,'$.loss')=?
+             AND json_extract(truth,'$.object')=? AND json_extract(truth,'$.outcome')='refused'
+-            ORDER BY event_id DESC LIMIT 1""",(actor,loss,obj)).fetchone()
++            """ + direct + " ORDER BY event_id DESC LIMIT 1",(actor,loss,obj)).fetchone()
+         if feasible and refused:
+             prior_down=json.loads(refused[1])["context"]["down"]
+             if now-refused[0]<2880 and down<prior_down+max(1000,value//10):
+@@ -67,7 +74,7 @@ def context(conn, actor, now):
+         # A previously stated wish persists. No repetitive monologues when
+         # there is no opportunity; ordinary turns continue until next encounter.
+         planned=bool(last and (last["outcome"] in ("seek","refused") or last["context"].get("planned")))
+-        if planned and not feasible:
++        if not joint and planned and not feasible:
+             continue
+         p=profile(conn,actor)
+         values=p.values if p else {}
+@@ -79,6 +86,14 @@ def context(conn, actor, now):
+         remembered=bool(contract and conn.execute("""SELECT 1 FROM memories
+             WHERE event_id=? AND observer_id=? AND source_type='direct_observation' AND created_at<=?""",
+             (contract,actor,now)).fetchone())
++        if joint and remembered:
++            remembered = bool(conn.execute("""
++                SELECT 1 FROM events e JOIN memories m USING(event_id)
++                WHERE e.event_id=? AND e.type='jade_pledged' AND e.event_id<?
++                  AND json_extract(e.truth,'$.object')=? AND json_extract(e.truth,'$.actor')=?
++                  AND m.observer_id=? AND m.about_event_id=e.event_id AND m.created_at<=?
++                  AND m.source_type='direct_observation' AND m.confidence>=0.8""",
++                (contract,loss,obj,actor,actor,now)).fetchone())
+         salience=0.2 + 0.45*values.get("security",0.5) + (0.25*values.get("family",0.5) if remembered else 0.0)
+         return dict(loss=loss,object=obj,owner=owner,memory=mem,contract=contract if remembered else None,
+                     price=value if feasible else None,down=down if feasible else None,credit=credit if feasible else None,
+@@ -89,7 +104,7 @@ def context(conn, actor, now):
+     return None
+ 
+ 
+-def choose(c, draw, ablate=False, *, mask_gift=False):
++def scores_for(c, ablate=False, *, mask_gift=False):
+     """Same feasible set, same draw, only item-specific loss salience removed."""
+     s=0 if ablate else c["salience"]
+     pressure=c["pressure"]
+@@ -112,6 +127,11 @@ def choose(c, draw, ablate=False, *, mask_gift=False):
+         for action in ("seek", "offer"):
+             if action in scores:
+                 scores[action] += c["gift"]["adjustment"]
++    return scores
++
++
++def choose(c, draw, ablate=False, *, mask_gift=False):
++    scores = scores_for(c, ablate, mask_gift=mask_gift)
+     weights={k:math.exp(v/0.35) for k,v in scores.items()}
+     total=sum(weights.values()); probs={k:v/total for k,v in weights.items()}
+     x=draw; selected=list(probs)[-1]
+@@ -152,6 +172,9 @@ class LossChoice(Mechanic):
+             c["use_gift"] = mode == "use"
+         selected,probs=choose(c,draw)
+         alternate,ablate_probs=choose(c,draw,ablate=True)
++        return self.resolve(conn, actor, now, c, selected, probs, draw, alternate, ablate_probs, mode)
++
++    def resolve(self, conn, actor, now, c, selected, probs, draw, alternate, ablate_probs, mode, contest=None):
+         outcome=selected; changes=[]; consent=None
+         owner,obj=c["owner"],c["object"]
+         if selected=="offer":
+@@ -175,6 +198,8 @@ class LossChoice(Mechanic):
+                "context":c,"selected":selected,"outcome":outcome,"alternatives":probs,
+                "ablation":{"selected":alternate,"alternatives":ablate_probs},
+                "draw":draw,"consent":consent,"text":text}
++        if contest is not None:
++            truth["contest"] = contest
+         if mode == "use":
+             masked, dist = choose(c, draw, mask_gift=True)
+             truth["without_gift"] = {"selected": masked, "alternatives": dist}
+diff --git a/worldstage/world/simulation.py b/worldstage/world/simulation.py
+index d8e20fe..37825a4 100644
+--- a/worldstage/world/simulation.py
++++ b/worldstage/world/simulation.py
+@@ -48,6 +48,7 @@ class Simulation:
+             from worldstage.world.mechanics import mechanics_of
+             mechanics = mechanics_of(conn)  # the pack recorded in the world itself
+         self.mechanics = mechanics or []
++        self.exact_recovery = any(getattr(m, 'exact_recovery', False) for m in self.mechanics)
+         from worldstage.agent.animal import AnimalDecider
+         from worldstage.world.animals import animal_ids
+         self.animals = animal_ids(conn) if self.economy else set()
+@@ -189,15 +190,25 @@ class Simulation:
+             if intent is not None:
+                 self._apply(intent, now, "decision")
+             return
++        tier = "active" if pid in self.active_ids else "ambient"
++        decider = self.active if tier == "active" else self.ambient
+         for m in self.mechanics:
+-            event_id = m.before_decision(self.conn, pid, now)
++            if hasattr(m, "contest"):
++                turn = m.contest(self.conn, pid, now, decider)
++                if turn is None:
++                    continue
++                event_id, intent = turn
++                if event_id is None:
++                    break  # regular intent (including idle), normal validation and effects
++            else:
++                event_id = m.before_decision(self.conn, pid, now)
+             if event_id is not None:
+                 self.stats["mechanic_decisions"] += 1
+                 self._now = max(self._now, now)
+                 self._after(event_id)
+                 return
+-        tier = "active" if pid in self.active_ids else "ambient"
+-        intent = (self.active if tier == "active" else self.ambient).decide(self.conn, pid, now)
++        else:
++            intent = decider.decide(self.conn, pid, now)
+         self.stats[f"{tier}_decisions"] += 1
+         if intent is not None:
+             event_id = self._apply(intent, now, "decision")
+@@ -245,6 +256,14 @@ class Simulation:
+             if trigger == "decision" and "character.values" in self.primitives:
+                 from worldstage.world.values import with_dilemma  # a choice that betrays one held value to serve another
+                 spec = with_dilemma(self.conn, intent, spec)
++        if self.exact_recovery and spec.type=="steal" and spec.truth.get("owner_noticed"):
++            # The witness already knows. A second overnight guess would create
++            # a suspect even though the owner personally saw this exact theft.
++            from worldstage.world.items import _missing_flag
++            oid = spec.truth["object"]
++            if self.conn.execute("SELECT 1 FROM objects WHERE id=? AND rightful_owner_id=?",
++                                 (oid,spec.truth["victim"])).fetchone():
++                spec = replace(spec,changes=[*spec.changes,*_missing_flag(self.conn,oid,1.0)])
+         if self.trace and intent.trace is not None and trigger == "decision":
+             spec = replace(spec, truth={**spec.truth, "influences": intent.trace})
+         if self.animals:
+@@ -267,7 +286,7 @@ class Simulation:
+             m.after_event(self.conn, event_id)
+         if "goals" in self.primitives:
+             from worldstage.world.goals import after_event
+-            for spec in after_event(self.conn, event_id):
++            for spec in after_event(self.conn, event_id, exact_recovery=self.exact_recovery):
+                 apply_event(self.conn, spec)
+                 self.stats["goal_changes"] += 1
+         for dom in self.domains:  # what each domain makes of it (a demand at work after the day's work, an offer ...)

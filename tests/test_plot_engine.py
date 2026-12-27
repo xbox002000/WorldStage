@@ -7,13 +7,14 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from worldstage.agent.volition import VolitionDecider
 from worldstage.narrative import plot_continuity as PC
-from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter
+from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, StoryWriter, prompt_for
 from worldstage.narrative.ledger import FactLedger, KnowledgeGate
 from worldstage.producer.director import Director
-from worldstage.producer.plot import episodes, write_all
+from worldstage.producer.plot import episodes, story_cut, write_all
 from worldstage.producer.spine import BEATS, EPISODE_DAYS, SpineDirector, fulfil
 from worldstage.world.db import connect, init_db
 from worldstage.world.seed import build_world
@@ -127,6 +128,129 @@ class PlotEngine(unittest.TestCase):
         w3 = LLMWriter(Fake([{"lines": [{"speaker": absent, "text": "我也在。", "uses": [], "kind": "say"}]}]))
         w3.write(L, card, self.gate)
         self.assertIn("不在場", w3.rejected[0]["why"][0])
+
+    def test_a_shared_request_cannot_see_a_private_fact_even_on_retry(self):
+        L = self.ledger
+        card = copy.deepcopy(self.eps[-1]["scenes"][-1])
+        other = next(p for p in card.cast if p != card.pov)
+        private = next(fid for fid in card.known[card.pov] if not L.knows(other, fid, card.ts))
+        card.recall = [private]
+        self.assertNotIn(f"[{private}]", prompt_for(L, card))
+        secret = next(f for f in L.facts.values() if f.ts < card.ts and not L.knows(card.pov, f.fact_id, card.ts)
+                      and f.summary not in prompt_for(L, card))
+        client = Mock()
+        client.generate_json.return_value = {"lines": [{"speaker": card.pov, "kind": "say", "text": "你早就知道。", "uses": [secret.fact_id]}]}
+        w = LLMWriter(client)
+        w.write(L, card, self.gate)
+        self.assertEqual(client.generate_json.call_count, 2)
+        for call in client.generate_json.call_args_list:
+            self.assertNotIn(secret.summary, call.args[0])
+        # A real but private memory is still outside this shared request.
+        client.generate_json.return_value["lines"][0]["uses"] = [private]
+        w.write(L, card, self.gate)
+        self.assertEqual(w.fallbacks, [card.scene_id] * 2)
+
+    def test_malformed_or_missing_sources_retry_without_coercion(self):
+        card = self.eps[0]["scenes"][0]
+        base = {"speaker": card.pov, "text": "早有人私下告訴我了。", "kind": "say"}
+        good = dict(base, text="坐一下吧。", uses=[card.anchor])
+        for row in [None, base, *(dict(base, uses=u) for u in ([], None, [True], [str(card.anchor)], [card.anchor + 0.1]))]:
+            with self.subTest(row=row):
+                client = Mock()
+                client.generate_json.side_effect = [{"lines": [row]}, {"lines": [good]}]
+                w = LLMWriter(client)
+                self.assertEqual(w.write(self.ledger, card, self.gate)[1:], [good])
+                self.assertEqual(len(w.rejected), 1)
+                self.assertFalse(w.fallbacks)
+
+    def test_an_anchor_cannot_license_an_unrelated_named_confession(self):
+        # Seed 701: Mei talks with Ning, unaware of his confession to Lan.
+        L = self.ledger
+        c = next(c for c in self.eps[2]["scenes"] if c.pov == "mei" and L.facts[c.anchor].type == "talk")
+        confession = next(f for f in L.facts.values() if f.type == "confession" and f.actor == "ning" and f.target == "lan" and f.ts < c.ts)
+        self.assertFalse(L.knows(c.pov, confession.fact_id, c.ts))
+        text = f"你向{L.name(confession.target)}吐露心意，卻吃了閉門羹。"
+        self.assertIn("K8", {v.code for v in self.gate.check_line(c.pov, text, [c.anchor], c.ts)})
+        self.assertIn("K7", {v.code for v in self.gate.check_line(c.pov, "她拒絕了你。", [], c.ts)})
+        self.assertFalse(self.gate.check_line(confession.actor, text, [confession.fact_id], confession.ts))
+
+    def test_audience_knowledge_follows_the_cut_and_not_the_world_clock(self):
+        seen = set()
+        for ep in self.eps:
+            earlier = seen.copy()
+            for c in ep["scenes"]:
+                self.assertLessEqual(set(c.recall), earlier)
+                self.assertLessEqual(set(c.irony), seen)
+                self.assertTrue(all(self.ledger.knows(c.pov, x, c.ts) for x in c.recall))
+                self.assertFalse(any(self.ledger.knows(c.pov, x, c.ts) for x in c.irony))
+                for line in c.lines:
+                    if line["kind"] == "inner":
+                        self.assertLessEqual(set(line["uses"]), earlier | {c.anchor})
+                seen.add(c.anchor)
+        self.assertTrue(any(c.irony for c in self.eps[-1]["scenes"]))
+        self.assertTrue(any(c.recall for c in self.eps[-1]["scenes"]))
+
+    def test_unshown_memories_are_not_callbacks_and_bad_metadata_is_reported(self):
+        eps = copy.deepcopy(self.eps[:2])
+        c = eps[1]["scenes"][0]
+        shown = {x.anchor for x in eps[0]["scenes"]}
+        hidden = next(fid for fid in c.known[c.pov] if self.ledger.facts[fid].day < EPISODE_DAYS and fid not in shown)
+        c.recall = [hidden]
+        c.irony = [c.anchor]
+        for scene in eps[1]["scenes"]:
+            scene.lines = []
+        c.lines = [{"speaker": c.pov, "text": "我還記得。", "uses": [hidden], "kind": "inner"}]
+        issues = PC.check(self.ledger, eps, {}, EPISODE_DAYS)
+        self.assertEqual(sum(i.code == "X3" for i in issues), 2)
+        self.assertTrue(any(i.code == "X1" for i in issues))
+        # The same episode cannot supply its own callback.
+        eps[1]["scenes"][-1].recall = [c.anchor]
+        self.assertTrue(any(i.code == "X3" and i.where == eps[1]["scenes"][-1].scene_id
+                            for i in PC.check(self.ledger, eps, {}, EPISODE_DAYS)))
+
+    def test_removing_narration_removes_the_reveal_and_a_missing_source_is_an_issue(self):
+        eps = copy.deepcopy(self.eps)
+        for scene in eps[0]["scenes"]:
+            scene.lines = [x for x in scene.lines if x["speaker"] != NARRATOR]
+        eps[0]["scenes"][0].lines.append({"speaker": eps[0]["scenes"][0].pov, "text": "我聽過。", "kind": "say"})
+        issues = PC.check(self.ledger, eps, {}, EPISODE_DAYS)
+        self.assertIn("K7", {i.code for i in issues})
+        self.assertIn("X3", {i.code for i in issues})
+        self.assertIn(("X1", "E2"), {(i.code, i.where) for i in issues})
+
+    def test_dispute_cut_follows_recorded_causes_without_rebinding_beats(self):
+        before = binds(self.spine)
+        cut = story_cut(self.ledger, self.spine)
+        self.assertEqual(cut, story_cut(self.ledger, self.spine))
+        write_all(self.ledger, cut, StoryWriter())
+        self.assertEqual(before, binds(self.spine))
+        issues = PC.check(self.ledger, cut, before, EPISODE_DAYS)
+        self.assertFalse([i for i in issues if i.severity == "severe"])
+        self.assertIn("B3", {i.code for i in issues})  # omitted beats are still reported
+        for ep in cut:
+            self.assertLessEqual(len(ep["scenes"]), 6)
+            for card in ep["scenes"]:
+                if card.beat_id:
+                    self.assertEqual(card.anchor, before[card.beat_id]["event_id"])
+                self.assertTrue(all("本來是" not in line["text"] for line in card.lines))
+        last = cut[-1]["scenes"]
+        theft = next(c for c in last if self.ledger.facts[c.anchor].type == "steal")
+        discovery = next(c for c in last if self.ledger.facts[c.anchor].truth.get("loss_event") == theft.anchor)
+        self.assertIn(theft.anchor, discovery.irony)
+        self.assertFalse(self.ledger.knows(discovery.pov, theft.anchor, discovery.ts))
+        self.assertFalse(any(x["speaker"] == discovery.pov for x in theft.lines))
+        self.assertTrue(any(discovery.anchor in self.ledger.facts[c.anchor].truth.get("depends_on", []) for c in last))
+
+    def test_same_cast_or_future_evidence_cannot_make_a_cut(self):
+        from dataclasses import replace
+        from worldstage.producer.plot import _case
+        a = next(f for f in self.ledger.facts.values() if f.type == "accuse")
+        unrelated = replace(a, truth={"outcome": "caught"})
+        future = next(f for f in self.ledger.facts.values() if f.ts > a.ts and f.type == "tell")
+        self.assertEqual(_case(self.ledger, [unrelated, future], []), [])
+        forged = replace(a, truth={"outcome": "caught", "depends_on": [future.fact_id]})
+        self.assertEqual(_case(self.ledger, [forged, future], []), [])
+        self.assertFalse(story_cut(self.ledger, self.spine, 1, first_day=100)[0]["scenes"])
 
     # -- the main line -------------------------------------------------------------------------------------------------
     def test_every_beat_maps_to_a_real_event_of_its_episode(self):

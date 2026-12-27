@@ -193,7 +193,7 @@ class GoalWriter:
 
 
 # -- after an event -------------------------------------------------------------------------------------------------
-def after_event(conn: sqlite3.Connection, event_id: int) -> list[EventSpec]:
+def after_event(conn: sqlite3.Connection, event_id: int, *, exact_recovery=False) -> list[EventSpec]:
     if not has_goals(conn):
         return []
     e = conn.execute("SELECT * FROM events WHERE event_id = ?", (event_id,)).fetchone()
@@ -202,6 +202,11 @@ def after_event(conn: sqlite3.Connection, event_id: int) -> list[EventSpec]:
     w = GoalWriter(conn, e["timestamp"], event_id)
     kind, a, b, obj = e["type"], t.get("actor"), t.get("target"), t.get("object")
 
+    response = t.get("reclaim", {})
+    if kind == "talk" and response.get("stage")=="reply" and response["choice"] in ("refuse","bargain"):
+        goal = find(conn,b,"recover",a,obj)
+        if goal:
+            w.setback(goal,"索還未果",day)
     if kind == "notice_missing":
         w.form(a, "recover", "", obj, 0.7, day, "發現東西不見了")
     elif kind == "steal" and t.get("owner_noticed"):
@@ -218,8 +223,13 @@ def after_event(conn: sqlite3.Connection, event_id: int) -> list[EventSpec]:
     elif kind == "accuse":
         outcome, trait_b = t.get("outcome"), _traits(conn, b)
         mine = [g for g in goals_of(conn, a) if g["kind"] in ("recover", "expose") and (not obj or g["object"] == obj)]
+        if exact_recovery:
+            mine = [g for g in mine if obj and g["object"]==obj]
         if outcome == "caught":
             for g in mine:
+                if exact_recovery and g["kind"]=="recover" and not conn.execute(
+                        "SELECT 1 FROM objects WHERE id=? AND owner_person_id=?", (obj,a)).fetchone():
+                    continue
                 w.status(g, "completed", "人贓俱獲", day)
             secret = find(conn, b, "keep_secret")
             if secret is not None and secret["object"].split(":")[-1] == (obj or ""):

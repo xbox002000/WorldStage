@@ -1,0 +1,327 @@
+--- a/worldstage/world/mechanics/base.py
++++ b/worldstage/world/mechanics/base.py
+@@ -26,6 +26,10 @@
+         """How the mechanic shifts a character's motives. Returns the (possibly re-scored) options."""
+         return scored
+ 
++    def before_decision(self, conn: sqlite3.Connection, actor: str, now: int) -> int | None:
++        """Optional bounded decision event; consumes this turn only if an event is returned."""
++        return None
++
+     def after_event(self, conn: sqlite3.Connection, event_id: int) -> None:
+         """React to something that happened: check a quest, record a reward (by applying events)."""
+ 
+--- a/worldstage/world/mechanics/__init__.py
++++ b/worldstage/world/mechanics/__init__.py
+@@ -13,7 +13,8 @@
+     from worldstage.world.mechanics.rebirth import Rebirth
+     from worldstage.world.mechanics.jade import Jade
+     from worldstage.world.mechanics.system import QuestSystem
+-    table = {"rebirth": Rebirth, "system": QuestSystem, "jade_v1": Jade}
++    from worldstage.world.mechanics.loss_choice import LossChoice
++    table = {"rebirth": Rebirth, "system": QuestSystem, "jade_v1": Jade, "loss_choice_v1": LossChoice}
+     if spec.id not in table:
+         raise ValueError(f"unknown mechanic {spec.id!r}")
+     return table[spec.id](spec)
+--- a/worldstage/world/simulation.py
++++ b/worldstage/world/simulation.py
+@@ -189,6 +189,13 @@
+             if intent is not None:
+                 self._apply(intent, now, "decision")
+             return
++        for m in self.mechanics:
++            event_id = m.before_decision(self.conn, pid, now)
++            if event_id is not None:
++                self.stats["mechanic_decisions"] += 1
++                self._now = max(self._now, now)
++                self._after(event_id)
++                return
+         tier = "active" if pid in self.active_ids else "ambient"
+         intent = (self.active if tier == "active" else self.ambient).decide(self.conn, pid, now)
+         self.stats[f"{tier}_decisions"] += 1
+diff --git a/worldstage/world/mechanics/loss_choice.py b/worldstage/world/mechanics/loss_choice.py
+new file mode 100644
+index 0000000..9d963d5
+--- /dev/null
++++ b/worldstage/world/mechanics/loss_choice.py
+@@ -0,0 +1,140 @@
++"""Optional loss decisions. Prior ownership plus a direct memory is not the
++same as sentimental love. A repurchase motive comes from known loss and own
++values; the owner has a separate choice. The story only reads the outcome.
++"""
++from __future__ import annotations
++import json
++import math
++
++from worldstage.agent.volition import need
++from worldstage.world.attention import world_seed
++from worldstage.world.events import Change, EventSpec, MemorySpec, apply_event
++from worldstage.world.mechanics.base import Mechanic
++from worldstage.world.profiles import profile
++from worldstage.world.rng import rng
++
++
++def context(conn, actor, now):
++    """Latest still-relevant directly known transfer, never a hidden transfer."""
++    rows = conn.execute("""
++      SELECT d.event_id,d.entity_id,d.new_value,MIN(m.memory_id),e.truth
++      FROM event_deltas d JOIN events e USING(event_id)
++      JOIN memories m ON m.event_id=e.event_id AND m.observer_id=? AND m.source_type='direct_observation'
++      JOIN objects o ON o.id=d.entity_id
++      WHERE d.entity_type='object' AND d.field='rightful_owner_id'
++        AND d.old_value=? AND d.new_value IS NOT NULL AND d.new_value<>d.old_value
++        AND e.timestamp<=? AND m.created_at<=? AND m.confidence>=0.8
++        AND o.rightful_owner_id=d.new_value AND o.status='normal'
++        AND NOT EXISTS (SELECT 1 FROM event_deltas x WHERE x.entity_type='object'
++          AND x.entity_id=d.entity_id AND x.field='rightful_owner_id'
++          AND x.event_id>d.event_id AND x.old_value IS NOT x.new_value)
++      GROUP BY d.event_id,d.entity_id,d.new_value ORDER BY d.event_id DESC,d.entity_id
++    """,(actor,actor,now,now)).fetchall()
++    for loss, obj, owner, mem, raw in rows:
++        prior = conn.execute("""SELECT timestamp,truth FROM events WHERE type='loss_decision'
++             AND json_extract(truth,'$.actor')=? AND json_extract(truth,'$.loss')=?
++             AND json_extract(truth,'$.object')=? ORDER BY event_id DESC LIMIT 1""",
++             (actor,loss,obj)).fetchone()
++        if prior:
++            p = json.loads(prior[1])
++            if p["outcome"] in ("abandon","bought") or now-prior[0]<1440:
++                continue
++        person=conn.execute("SELECT * FROM people WHERE id=?",(actor,)).fetchone()
++        seller=conn.execute("SELECT * FROM people WHERE id=?",(owner,)).fetchone()
++        item=conn.execute("SELECT * FROM objects WHERE id=?",(obj,)).fetchone()
++        if not person or not seller or person["status"]=="inactive" or seller["status"]=="inactive":
++            continue
++        # Genuine feasible alternative: a price can be offered only when the
++        # known new owner is present, has the object and cash can actually move.
++        value=item["value_cents"]
++        reserve=2000
++        price=min(value,max(0,person["money_cents"]-reserve))
++        feasible=(seller["location_id"]==person["location_id"] and item["owner_person_id"]==owner
++                  and value>0 and price>=max(1,(value+1)//2))
++        p=profile(conn,actor)
++        values=p.values if p else {}
++        # A recorded pledge repayment made the lost item part of a debt
++        # settlement. This is NOT an invented cherished-object backstory.
++        t=json.loads(raw)
++        # Read only the person's own known contract memory if it exists.
++        contract=t.get("contract")
++        remembered=bool(contract and conn.execute("""SELECT 1 FROM memories
++            WHERE event_id=? AND observer_id=? AND source_type='direct_observation' AND created_at<=?""",
++            (contract,actor,now)).fetchone())
++        salience=0.2 + 0.45*values.get("security",0.5) + (0.25*values.get("family",0.5) if remembered else 0.0)
++        return dict(loss=loss,object=obj,owner=owner,memory=mem,contract=contract if remembered else None,
++                    price=price if feasible else None,value=value,available=person["money_cents"],
++                    reserve=reserve,security=values.get("security",0.5),family=values.get("family",0.5),
++                    salience=round(salience,4),pressure=need(conn,actor),
++                    planned=bool(prior and json.loads(prior[1])["outcome"] in ("seek","refused")))
++    return None
++
++
++def choose(c, draw, ablate=False):
++    """Same feasible set, same draw, only item-specific loss salience removed."""
++    s=0 if ablate else c["salience"]
++    pressure=c["pressure"]
++    scores={"abandon":0.45 + 0.6*pressure - 0.6*s,
++            "defer":0.65,
++            "seek":0.35 + 0.8*s - 0.15*pressure}
++    if c["price"] is not None:
++        cost=c["price"]/max(c["available"],1)
++        scores["offer"]=0.5+1.2*s-0.7*cost*c["security"]
++    weights={k:math.exp(v/0.35) for k,v in scores.items()}
++    total=sum(weights.values()); probs={k:v/total for k,v in weights.items()}
++    x=draw; selected=list(probs)[-1]
++    for k,v in probs.items():
++        x-=v
++        if x<0:
++            selected=k; break
++    return selected,{k:round(v,6) for k,v in probs.items()}
++
++
++def _sale(conn, actor, c, now):
++    """Independent seller decision, no forced acceptance or free recovery."""
++    owner=c["owner"]; price=c["price"]
++    trust=conn.execute("SELECT trust FROM relationships WHERE actor_id=? AND target_id=?",(owner,actor)).fetchone()
++    t=trust[0] if trust else 0
++    seller=profile(conn,owner)
++    v=seller.values if seller else {}
++    accept=0.4 + 0.8*need(conn,owner) + 0.4*t + 0.6*(price/max(c["value"],1))
++    keep=0.7 + 0.5*v.get("security",0.5)
++    p=1/(1+math.exp((keep-accept)/0.35))
++    draw=rng(world_seed(conn),now,owner,"loss_sale:"+c["object"]).random()
++    return draw<p,round(p,6),round(draw,6)
++
++
++class LossChoice(Mechanic):
++    """Opt-in: one deliberation per loss per day, a goal may persist."""
++    def before_decision(self, conn, actor, now):
++        c=context(conn,actor,now)
++        if not c:
++            return None
++        draw=rng(world_seed(conn),now,actor,"loss_choice:"+c["object"]).random()
++        selected,probs=choose(c,draw)
++        alternate,ablate_probs=choose(c,draw,ablate=True)
++        outcome=selected; changes=[]; consent=None
++        owner,obj=c["owner"],c["object"]
++        if selected=="offer":
++            accepted,p,u=_sale(conn,actor,c,now)
++            consent={"accepted":accepted,"probability":p,"draw":u,"actor":owner}
++            if accepted:
++                outcome="bought"
++                changes=[Change("person",actor,"money_cents",delta=-c["price"]),
++                         Change("person",owner,"money_cents",delta=c["price"]),
++                         Change("object",obj,"owner_person_id",value=actor),
++                         Change("object",obj,"rightful_owner_id",value=actor)]
++            else:
++                outcome="refused"
++        text={"seek":"想攢錢買回失去的物品","abandon":"決定不再追求這件物品",
++              "defer":"暫時不作決定","bought":"雙方同意買回，銀錢與所有權同時交割",
++              "refused":"提出買回的價格，但對方拒絕"}[outcome]
++        truth={"actor":actor,"target":owner,"object":obj,"loss":c["loss"],"memory":c["memory"],
++               "context":c,"selected":selected,"outcome":outcome,"alternatives":probs,
++               "ablation":{"selected":alternate,"alternatives":ablate_probs},
++               "draw":draw,"consent":consent,"text":text}
++        people=[(actor,"actor")]+([(owner,"target")] if selected=="offer" else [])
++        memories=[MemorySpec(actor,text,1.0)]+([MemorySpec(owner,text,1.0)] if selected=="offer" else [])
++        eid=apply_event(conn,EventSpec(timestamp=now,type="loss_decision",trigger_type="decision",importance=0.75,
++              parent_event_id=c["loss"],truth=truth,participants=people,changes=changes,memories=memories))
++        return eid
+diff --git a/scripts/loss_trials.py b/scripts/loss_trials.py
+new file mode 100644
+index 0000000..57ba2e2
+--- /dev/null
++++ b/scripts/loss_trials.py
+@@ -0,0 +1,40 @@
++"""Offline optional-mechanic evaluation. Same world generation seed and
++duration; baseline/experimental mechanics pinned in the pack event."""
++import argparse
++import json
++from contextlib import closing
++from pathlib import Path
++from worldstage.agent.volition import VolitionDecider
++from worldstage.contracts.mechanic import MechanicSpec, NarrativeMechanicPack
++from worldstage.producer.spine import SpineDirector
++from worldstage.world.db import connect, init_db
++from worldstage.world.mechanics.base import record_pack
++from worldstage.world.mechanics.jade import PACK
++from worldstage.world.seed import build_world
++from worldstage.world.simulation import Simulation
++from worldstage.world.state import audit
++
++
++def run(path, seed, enabled, days):
++    path.mkdir(parents=True,exist_ok=False)
++    with closing(connect(str(path/"world.db"))) as conn:
++        init_db(conn,seed)
++        build_world(conn,seed,"jianghu_drama_v1")
++        pack=NarrativeMechanicPack("jade_loss_v1", [*PACK.mechanics,MechanicSpec("loss_choice_v1","character")]) if enabled else PACK
++        record_pack(conn,pack,0)
++        d=VolitionDecider(seed)
++        Simulation(conn,d,d,set(),feed="synthetic_v1",producer=SpineDirector("greedy",seed)).run(days)
++        errors=audit(conn)
++        if errors: raise ValueError(errors)
++        data=[]
++        for r in conn.execute("SELECT event_id,timestamp,type,parent_event_id,truth FROM events WHERE type IN ('loss_decision','jade_settled','jade_choice','steal','accuse') ORDER BY event_id"):
++            data.append({**dict(r),"truth":json.loads(r["truth"]),"deltas":[dict(x) for x in conn.execute("SELECT * FROM event_deltas WHERE event_id=?",(r["event_id"],))]})
++        (path/"events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
++        print(seed,path.name,"decisions",sum(x["type"]=="loss_decision" for x in data),flush=True)
++
++def main():
++    ap=argparse.ArgumentParser(description=__doc__)
++    ap.add_argument("--seed",type=int,required=True);ap.add_argument("--out",type=Path,required=True);ap.add_argument("--days",type=int,default=12)
++    a=ap.parse_args()
++    for enabled in (False,True): run(a.out/("loss" if enabled else "baseline"),a.seed,enabled,a.days)
++if __name__=="__main__": main()
+diff --git a/tests/test_loss_choice.py b/tests/test_loss_choice.py
+new file mode 100644
+index 0000000..29ef04f
+--- /dev/null
++++ b/tests/test_loss_choice.py
+@@ -0,0 +1,88 @@
++"""Rule and guard fixtures; these forced choices are not story outcomes."""
++import json
++import unittest
++from unittest.mock import patch
++from worldstage.contracts.mechanic import MechanicSpec
++from worldstage.world.db import connect, init_db
++from worldstage.world.events import EventSpec, Change, apply_event
++from worldstage.world.mechanics.base import record_pack
++from worldstage.world.mechanics.jade import PACK, Jade, DUE
++from worldstage.world.mechanics.loss_choice import LossChoice, choose, context
++from worldstage.world.seed import build_world
++from worldstage.world.state import audit
++
++NOW=DUE*1440
++class LossChoiceTests(unittest.TestCase):
++    def setUp(self):
++        self.c=c=connect()
++        self.addCleanup(c.close)
++        init_db(c,41);build_world(c,41,"jianghu_drama_v1")
++        record_pack(c,PACK,0)
++        self.j=Jade(PACK.mechanics[0]);self.j.on_dawn(c,0)
++        self.m=LossChoice(MechanicSpec("loss_choice_v1","character"))
++
++    def settle(self):
++        self.j.on_dawn(self.c,DUE)
++        return context(self.c,"jun",NOW)
++
++    def test_unknown_and_no_loss(self):
++        self.assertIsNone(context(self.c,"jun",NOW-1))
++        self.settle()
++        self.assertIsNone(context(self.c,"ming",NOW))
++        self.assertIsNone(context(self.c,"hao",NOW))
++
++    def test_known_source_and_ablation(self):
++        d=self.settle()
++        self.assertIsNotNone(d["memory"]);self.assertIsNotNone(d["contract"])
++        _,p=choose(d,0.5);_,q=choose(d,0.5,True)
++        self.assertEqual(p.keys(),q.keys());self.assertGreater(p["seek"],q["seek"])
++        self.assertGreater(q["abandon"],p["abandon"])
++
++    def test_no_offer_without_present_owner(self):
++        d=self.settle()
++        self.assertIsNone(d["price"])
++        self.assertNotIn("offer",choose(d,0.5)[1])
++
++    def test_abandon_is_not_repeated(self):
++        self.settle()
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("abandon",{"abandon":1.0})):
++            eid=self.m.before_decision(self.c,"jun",NOW)
++        self.assertTrue(eid);self.assertIsNone(context(self.c,"jun",NOW+1440))
++        self.assertEqual(audit(self.c),[])
++
++    def test_same_day_not_repeated(self):
++        self.settle()
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("seek",{"seek":1.0})):
++            self.m.before_decision(self.c,"jun",NOW)
++        self.assertIsNone(context(self.c,"jun",NOW+20))
++        self.assertTrue(context(self.c,"jun",NOW+1440)["planned"])
++
++    def afford(self):
++        self.settle()
++        c=self.c
++        here=c.execute("SELECT location_id FROM people WHERE id='ming'").fetchone()[0]
++        apply_event(c,EventSpec(NOW,"fixture","rule",changes=[
++          Change("person","jun","location_id",value=here),
++          Change("person","jun","money_cents",delta=20000)]))
++        return context(c,"jun",NOW)
++
++    def test_purchase_changes_cash_and_ownership_only_with_consent(self):
++        d=self.afford();self.assertIsNotNone(d["price"])
++        def balances():
++            return dict(self.c.execute("SELECT id,money_cents FROM people WHERE id IN ('jun','ming')"))
++        before=balances()
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(True,1.0,0.0)):
++            self.m.before_decision(self.c,"jun",NOW)
++        after=balances()
++        self.assertEqual(before["jun"]-after["jun"],d["price"])
++        self.assertEqual(after["ming"]-before["ming"],d["price"])
++        self.assertEqual(self.c.execute("SELECT owner_person_id,rightful_owner_id FROM objects WHERE id='watch_jun'").fetchone()[:],("jun","jun"))
++        self.assertEqual(audit(self.c),[])
++
++    def test_refusal_does_not_transfer_money_or_item(self):
++        d=self.afford()
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(False,0.0,0.9)):
++            eid=self.m.before_decision(self.c,"jun",NOW)
++        self.assertEqual(self.c.execute("SELECT COUNT(*) FROM event_deltas WHERE event_id=?",(eid,)).fetchone()[0],0)
++        self.assertEqual(self.c.execute("SELECT rightful_owner_id FROM objects WHERE id='watch_jun'").fetchone()[0],"ming")
++        self.assertEqual(audit(self.c),[])

@@ -1,0 +1,506 @@
+--- a/worldstage/world/domains/factions.py
++++ b/worldstage/world/domains/factions.py
+@@ -248,10 +248,14 @@
+         if theirs and theirs != fid:  # leaving one side for another: its leader and members hold it against both of them
+             truth["left_faction"] = theirs
+             lead = leader_of(conn, theirs)
++            # A recruited leader cannot remain leader of a faction they no
++            # longer belong to. Match the existing voluntary-defection rule.
++            if lead == b:
++                changes.append(Change("faction", theirs, "leader_id", value=None))
+             for m in members(conn, theirs):
+                 if m != b:
+-                    d.add(m, b, "resentment", 0.25 if m == lead else 0.08)
+-            if lead and lead != a:
++                    d.add(m, b, "resentment", 0.3 if lead == b else 0.25 if m == lead else 0.08)
++            if lead and lead not in (a, b):
+                 d.add(lead, a, "resentment", 0.2)
+         claim = Claim(b, "member_of", fid)
+         claims = [ClaimSpec(claim)]
+@@ -345,6 +349,8 @@
+                                beat=("talk", "listen", "focused", "calm", "medium", "static", 4), describe="{a} 向 {b} 拉票", heat=0),
+         "succession": EventStyle(caption="接下了這個位子", lines=("從今天起，由他來擔任。",), say=0.0,
+                                  describe="{a}接下了這個位子", functions=("payoff", "turn"), first_time=True, heat=1),
++        "founding_deferred": EventStyle(caption="組派未成", describe="{a}提議組派，未能成立", functions=("escalate","turn"), heat=1),
++        "founding_consideration": EventStyle(caption="暫不組派", describe="{a}暫不提出組派", heat=0),
+         "found_faction": EventStyle(caption="另立了一派", describe="{a}另立一派", functions=("escalate",), heat=0),
+         "succession_pledge": EventStyle(caption="站出來表態，要爭這個位子", lines=("我也想爭這個位子，請各位看我的作為。",), social=True, say=3.0,
+                                         beat=("talk", "listen", "focused", "calm", "medium", "static", 4),
+@@ -486,6 +492,9 @@
+             changes=changes + d.changes(conn), memories=[MemorySpec(p, text, 1.0) for p in voters])
+ 
+     def _founding(self, conn: sqlite3.Connection, now: int) -> list[EventSpec]:
++        from worldstage.world.domains import founding_consent
++        if founding_consent.enabled(conn):
++            return founding_consent.founding(conn,now)
+         out = []
+         free = [r[0] for r in conn.execute("SELECT faction_id FROM factions WHERE status = 'dormant' ORDER BY faction_id")]
+         taken = set()
+--- /dev/null
++++ b/worldstage/world/domains/founding_consent.py
+@@ -0,0 +1,177 @@
++"""Opt-in experiment: a circle makes a feasible invitation, not an automatic faction.
++
++The circle and candidate leader remain the existing domain's discovery rules.
++Leadership willingness and each publicly invited person's answer are separate,
++deterministic draws from their own values/relationships. No scripted answer or
++unobserved knowledge is written to participants' memories.
++"""
++from __future__ import annotations
++import json
++import math
++from statistics import mean
++
++from worldstage.world.attention import world_seed
++from worldstage.world.events import Change, EventSpec, MemorySpec
++from worldstage.world.profiles import profile
++from worldstage.world.rng import rng
++from worldstage.world.helpers import person
++
++COOLDOWN = 2*1440
++MODE = "founding_consent_v1"
++PERSISTENT = "founding_consent_v2"
++REASK_MIN_OWN_PROBABILITY_SHIFT = 0.04
++
++
++def mode(conn):
++    r=conn.execute("SELECT truth FROM events WHERE type='mechanic' ORDER BY event_id DESC LIMIT 1").fetchone()
++    value=json.loads(r[0]).get("founding_consent") if r else None
++    return value if value in (MODE,PERSISTENT) else None
++
++
++def enabled(conn):
++    return mode(conn) is not None
++
++
++def _values(conn,p):
++    ch=profile(conn,p)
++    return ch.values if ch else {}
++
++
++def _towards(conn,a,b):
++    r=conn.execute("SELECT affection,trust,respect,resentment FROM relationships WHERE actor_id=? AND target_id=?",(a,b)).fetchone()
++    if r is None:
++        raise ValueError("candidate has no directional relationship")
++    return {k:float(r[k]) for k in ("affection","trust","respect","resentment")}
++
++
++def _answer(conn,p,now,leader,group,prior=None):
++    values=_values(conn,p)
++    belonging=values.get("belonging",0.5)
++    autonomy=values.get("freedom",0.5)
++    ambition=values.get("ambition",0.4)
++    if p==leader:
++        rs=[_towards(conn,p,q) for q in group if q!=p]
++        warmth=mean(0.5*r["affection"]+0.5*r["trust"]-0.5*r["resentment"] for r in rs)
++        utility=0.45*belonging+0.4*ambition+0.4*warmth-0.45*autonomy-0.25
++        factors={"belonging":belonging,"freedom":autonomy,"ambition":ambition,"own_group_warmth":warmth}
++    else:
++        r=_towards(conn,p,leader)
++        utility=0.4*r["affection"]+0.45*r["trust"]+0.25*r["respect"]-0.55*r["resentment"]+0.35*belonging-0.55*autonomy-0.2
++        factors={"belonging":belonging,"freedom":autonomy,**r}
++    prob=1/(1+math.exp(-4*utility))
++    draw=prior["draw"] if prior is not None else rng(world_seed(conn),now,p,MODE+":"+leader+":"+":".join(group)).random()
++    return {"person":p,"choice":("propose" if p==leader else "join") if draw<prob else ("hold" if p==leader else "decline"),
++            "probability":round(prob,8),"draw":round(draw,8),"utility":round(utility,8),
++            "own_inputs":{k:round(v,8) for k,v in factors.items()}}
++
++
++def _history(conn,leader,eligible,now,version):
++    history=[]
++    for eid,ts,raw in conn.execute("""SELECT event_id,timestamp,truth FROM events
++         WHERE type IN ('founding_consideration','founding_deferred','found_faction') AND timestamp<=? ORDER BY event_id DESC""",(now,)):
++        t=json.loads(raw)
++        if t.get("consent_version")==version and t.get("actor")==leader and t.get("invited")==eligible:
++            history.append((eid,ts,t))
++    return history
++
++def _recent(conn,leader,eligible,now,version=MODE):
++    # Identical proposal context cools down whether the previous leader held
++    # back or members refused. A changed group can legitimately ask again.
++    for r in conn.execute("""SELECT truth FROM events
++        WHERE type IN ('founding_consideration','founding_deferred','found_faction')
++          AND timestamp>? AND timestamp<=? ORDER BY event_id DESC""",(now-COOLDOWN,now)):
++        t=json.loads(r[0])
++        if t.get("consent_version")==version and t.get("actor")==leader and t.get("invited")==eligible:
++            return True
++    return False
++
++
++def founding(conn,now):
++    from worldstage.world.domains import factions as F
++    version=mode(conn) or MODE
++    free=[r[0] for r in conn.execute("SELECT faction_id FROM factions WHERE status='dormant' ORDER BY faction_id")]
++    taken=set()
++    out=[]
++    for circle in F.circles(conn):
++        loose=[p for p in circle if F.faction_of(conn,p) is None and p not in taken]
++        if len(loose)<F.FOUND_MIN or not free:
++            continue
++        # Found only with a feasible meeting. Partition by actual place before
++        # proposing; the strongest *present* member is the candidate leader.
++        by_place={}
++        for p in loose:
++            loc=person(conn,p)["location_id"]
++            if loc is not None:by_place.setdefault(loc,[]).append(p)
++        for place,group in sorted(by_place.items()):
++            group=sorted(group)
++            if len(group)<F.FOUND_MIN or not free:continue
++            leader=max(group,key=lambda p:(F.influence(conn,p),p))
++            if _recent(conn,leader,group,now,version):continue
++            prior={}
++            history=_history(conn,leader,group,now,version) if version==PERSISTENT else []
++            for eid,ts,old in history:
++                for vote in old["responses"]:
++                    prior.setdefault(vote["person"],vote)
++            def answer(p):
++                row=(_answer(conn,p,now,leader,group,prior.get(p)) if version==PERSISTENT and p in prior
++                     else _answer(conn,p,now,leader,group))
++                if version==PERSISTENT and p in prior:
++                    row["prior_probability"]=prior[p]["probability"]
++                    row["prior_choice"]=prior[p]["choice"]
++                    row["persistent_draw"]=True
++                return row
++            a=answer(leader)
++            # No omniscient writer is allowed to see the other answers and
++            # then decide whether an invitation happens. Re-ask is based
++            # solely on the leader's own directional state changing.
++            if history and a["choice"]==prior[leader]["choice"] and abs(a["probability"]-prior[leader]["probability"])<REASK_MIN_OWN_PROBABILITY_SHIFT:
++                continue
++            name=lambda p:person(conn,p)["name"]
++            common={"actor":leader,"invited":group,"consent_version":version,
++                    "trigger":{"circle_size":len(loose),"present_candidates":len(group),"min_founders":F.FOUND_MIN,
++                               "candidate_leader_rule":"highest_existing_influence_in_present_group","place":place}}
++            if history:
++                common["previous_proposal"]=history[0][0]
++            if a["choice"]=="hold":
++                if history and history[0][2]["outcome"]=="not_proposed":
++                    continue
++                text=f"{name(leader)}考慮另立一派，決定暫不提出。"
++                out.append(EventSpec(timestamp=now,type="founding_consideration",trigger_type="decision",location_id=place,importance=0.35,
++                    parent_event_id=history[0][0] if history else None,
++                    truth={**common,"outcome":"not_proposed","responses":[a],"text":text},
++                    participants=[(leader,"actor")],memories=[MemorySpec(leader,text,1.0)]))
++                continue
++            votes=[a]+[answer(p) for p in group if p!=leader]
++            if history:
++                prev={r["person"]:r["choice"] for r in history[0][2]["responses"]}
++                changed=[v["person"] for v in votes if v["choice"]!=prev.get(v["person"])]
++                # This is a post-decision diagnostic, never a gate. A leader
++                # may genuinely ask again and hear the same refusals.
++                common["changed_choices"]=changed
++            yes=sorted([v["person"] for v in votes if v["choice"] in ("join","propose")])
++            declined=sorted([v["person"] for v in votes if v["choice"]=="decline"])
++            created=len(yes)>=F.FOUND_MIN
++            text=f"{name(leader)}提議另立一派。"
++            for p in sorted(p for p in group if p!=leader):
++                text+=f"{name(p)}{'答應' if p in yes else '拒絕'}加入。"
++            text+=f"{'同意者成立一派' if created else '同意的人數不足，未能成立'}。"
++            data={**common,"outcome":"formed" if created else "deferred","responses":votes,
++                  "accepted":yes,"declined":declined,"text":text}
++            changes=[]
++            if created:
++                fid=free.pop(0);taken|=set(yes)
++                data.update(faction=fid,members=yes)
++                changes=[Change("faction",fid,"status",value="active"),Change("faction",fid,"leader_id",value=leader),
++                         Change("faction",fid,"name",value=f"{name(leader)}一派")]
++                for p in yes:
++                    changes += [Change("affiliation",p,"faction_id",value=fid),
++                                Change("affiliation",p,"role",value="leader" if p==leader else "member")]
++            # All invited people are physically present and hear the declared
++            # outcome; scores and private values are not included in memory.
++            out.append(EventSpec(timestamp=now,type="found_faction" if created else "founding_deferred",
++                trigger_type="decision",location_id=place,importance=0.7,
++                parent_event_id=history[0][0] if history else None,
++                truth=data,participants=[(p,"actor" if p==leader else "member" if created and p in yes else
++                                          "declined" if p in declined else "consenting") for p in group],
++                changes=changes,memories=[MemorySpec(p,text,1.0) for p in group]))
++    return out
+--- a/scripts/loss_trials.py
++++ b/scripts/loss_trials.py
+@@ -15,7 +15,7 @@
+ from worldstage.world.state import audit
+ 
+ 
+-def run(path, seed, enabled, days, gift=None):
++def run(path, seed, enabled, days, gift=None, founding_consent=False):
+     path.mkdir(parents=True,exist_ok=False)
+     with closing(connect(str(path/"world.db"))) as conn:
+         init_db(conn,seed)
+@@ -36,7 +36,7 @@
+             pack = NarrativeMechanicPack("jade_reclaim_v1", [*PACK.mechanics,
+                 MechanicSpec("reclaim_v1","character"),
+                 MechanicSpec("joint_loss_v1","character",params={"mode":"joint"})])
+-        record_pack(conn,pack,0)
++        record_pack(conn,pack,0,{"founding_consent":founding_consent if isinstance(founding_consent,str) else "founding_consent_v1"} if founding_consent else None)
+         d=VolitionDecider(seed)
+         sim = Simulation(conn,d,d,set(),feed="synthetic_v1",producer=SpineDirector("greedy",seed))
+         sim.run(days)
+--- /dev/null
++++ b/scripts/faction_trials.py
+@@ -0,0 +1,16 @@
++"""Compare default automatic founding with opt-in independent consent, same seed."""
++import argparse
++from pathlib import Path
++from scripts.loss_trials import run
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--seed",type=int,required=True)
++    p.add_argument("--days",type=int,default=12)
++    p.add_argument("--out",type=Path,required=True)
++    p.add_argument("--persistent",action="store_true",help="reuse each person's first draw for an unchanged proposal")
++    a=p.parse_args()
++    for mode in ("baseline","consent"):
++        flag=("founding_consent_v2" if a.persistent else True) if mode=="consent" else False
++        run(a.out/mode,a.seed,True,a.days,"reclaim",founding_consent=flag)
++if __name__=="__main__":main()
+--- a/worldstage/narrative/novel_brief.py
++++ b/worldstage/narrative/novel_brief.py
+@@ -25,12 +25,13 @@
+     "winner","previous","candidates","members","faction","tally","votes","balance","principal",
+     "due_day","kind","goal","from","to","why","tone","topic","suspect",
+     "owner","owner_noticed","witnessed","secret","endorsed","status",
++    "invited","accepted","declined","trigger","consent_version","left_faction","founded","previous_proposal","changed_choices",
+ )
+ CONTEXT_TYPES = {
+     "backstory","give","lend","repay","jade_pledged","jade_settled","jade_choice",
+     "loss_decision","steal","take","find","misplace","notice_missing","accuse",
+     "tell","confront","confession","break_up","goal_change","succession_council",
+-    "succession","seat_put_off","campaign","defect","found_faction","praise",
++    "succession","seat_put_off","campaign","recruit","defect","found_faction","founding_deferred","founding_consideration","praise",
+     "talk","accept","offer","breakthrough","duel",
+ }
+ STRONG_CONTEXT = CONTEXT_TYPES - {"talk","tell","campaign","praise"}
+@@ -62,8 +63,15 @@
+     ids={p for p in ids if isinstance(p,str)}
+     return ids or set(e.people[:2])
+ 
++def _group(e):
++    return {p for k in ("members","candidates","invited") if isinstance(e.truth.get(k),list)
++            for p in e.truth[k] if isinstance(p,str)}
++
+ def _keys(e):
+-    return {(k,e.truth[k]) for k in ("object","seat","goal","faction") if isinstance(e.truth.get(k),str) and e.truth[k]}
++    keys={(k,e.truth[k]) for k in ("object","seat","goal","faction") if isinstance(e.truth.get(k),str) and e.truth[k]}
++    if isinstance(e.truth.get("left_faction"),str) and e.truth["left_faction"]:
++        keys.add(("faction",e.truth["left_faction"]))
++    return keys
+ 
+ def _row(e):
+     return {"event":e.id,"day":e.day+1,"time":e.ts,"type":e.type,
+@@ -127,21 +135,22 @@
+     pair=_principals(events[anchor])
+     # Explicit group membership, not mere witnesses, supplies a broader
+     # candidate scope for a multi-party decision such as a new faction.
+-    group=set().union(*(set(events[anchor].truth.get(k,[])) for k in ("members","candidates") if isinstance(events[anchor].truth.get(k),list)))
+-    group={p for p in group if isinstance(p,str)}
++    group=_group(events[anchor])
+     people|=group
+     candidates=[]
+     for i,e in events.items():
+         if i in explicit or e.type not in CONTEXT_TYPES:continue
+         shared=keys & _keys(e)
+         both=len(pair)>=2 and pair.issubset(_principals(e))
+-        group_pair=len(group & _principals(e))>=2
+-        if not shared and not both and not group_pair:continue
++        group_pair=len(group & _principals(e))>=2 or len(pair & _group(e))>=2
++        group_overlap=len(group & _group(e))>=2
++        if not shared and not both and not group_pair and not group_overlap:continue
+         # For chronology, direct same-entity high-impact context wins.
+         reasons=[f"same_{k}:{v}" for k,v in sorted(shared)]
+         if both:reasons.append("same_principals")
+         if group_pair:reasons.append("group_principals_overlap")
+-        score=(10*len(shared)+4*int(both)+2*int(group_pair)+3*int(e.type in STRONG_CONTEXT),
++        if group_overlap:reasons.append("declared_group_overlap")
++        score=(10*len(shared)+4*int(both)+2*int(group_pair)+8*int(group_overlap)+3*int(e.type in STRONG_CONTEXT),
+                e.importance, -abs(e.ts-events[anchor].ts), -i)
+         candidates.append((score,i,reasons))
+     chosen=sorted(candidates,reverse=True)[:max_context]
+@@ -167,7 +176,18 @@
+     # A POV scene must anchor in the permitted evidence packet. It cannot
+     # silently project global facts or events from another observer.
+     if cutoff not in ids:raise ValueError("scene event outside evidence packet")
+-    mem=_memories(conn,pov,ids,cutoff)
++    # A person's own recorded backstory may not share the current arc's
++    # object or principals. Keep a small, explicitly marked personal lane;
++    # no other person's history is inferred or exposed.
++    private_history={r[0] for r in conn.execute("""SELECT DISTINCT e.event_id FROM events e
++        JOIN memories m ON m.event_id=e.event_id
++        WHERE e.type='backstory' AND json_extract(e.truth,'$.actor')=?
++          AND m.observer_id=? AND m.source_type='direct_observation' AND m.about_event_id=e.event_id
++          AND e.event_id<=? ORDER BY e.event_id DESC LIMIT 3""",(pov,pov,cutoff))}
++    mem=_memories(conn,pov,ids|private_history,cutoff)
++    for m in mem:
++        if m["event"] in private_history and m["event"] not in ids:
++            m["context_reason"]="own_recorded_backstory_not_arc_cause"
+     if not any(m["event"]==cutoff for m in mem):
+         raise ValueError("POV has no acquired memory at scene event")
+     # Proper names of source persons are permissible identity labels, not
+--- /dev/null
++++ b/tests/test_founding_consent.py
+@@ -0,0 +1,111 @@
++"""Independent founding decisions and public knowledge boundaries."""
++import json
++import unittest
++from unittest import mock
++from tests.test_factions import saga,isolate,tie,meet,pack,rel_set
++from worldstage.world.domains import factions as F
++from worldstage.world.domains import founding_consent as C
++from worldstage.world.events import EventSpec,apply_event
++from worldstage.world.mechanics.base import record_pack
++from worldstage.contracts.mechanic import NarrativeMechanicPack
++
++class FoundingConsentTests(unittest.TestCase):
++    def setUp(self):
++        self.c=saga(17)
++        self.addCleanup(self.c.close)
++        isolate(self.c)
++        for a,b in (("lan","rui"),("lan","yun"),("rui","yun")):tie(self.c,a,b)
++        meet(self.c,"lan","rui","yun",place="inn")
++        record_pack(self.c,NarrativeMechanicPack("founding_lab",[]),0,{"founding_consent":C.MODE})
++        self.assertTrue(C.enabled(self.c))
++    def choice(self, reject=None, hold=False):
++        def answer(conn,p,now,leader,group):
++            value="hold" if p==leader and hold else "propose" if p==leader else "decline" if p==reject else "join"
++            return {"person":p,"choice":value,"probability":0.5,"draw":0.1,"own_inputs":{"private":0.8}}
++        return answer
++    def run_found(self, reject=None, hold=False, now=1440):
++        with mock.patch.object(F,"influence",side_effect=lambda c,p: 1 if p=="rui" else 0), mock.patch.object(C,"_answer",side_effect=self.choice(reject,hold)):
++            rows=pack(self.c)._founding(self.c,now)
++        return rows
++    def test_three_independent_yes_form(self):
++        spec,=self.run_found()
++        self.assertEqual(spec.type,"found_faction")
++        self.assertEqual(spec.truth["members"],["lan","rui","yun"])
++        self.assertEqual(len(spec.truth["responses"]),3)
++        eid=apply_event(self.c,spec)
++        self.assertEqual(F.members(self.c,spec.truth["faction"]),["lan","rui","yun"])
++        mems=self.c.execute("SELECT observer_id,belief FROM memories WHERE event_id=?",(eid,)).fetchall()
++        self.assertEqual({r[0] for r in mems},{"lan","rui","yun"})
++        self.assertTrue(all("私人" not in r[1] and "0.5" not in r[1] and "private" not in r[1] for r in mems))
++    def test_one_no_changes_outcome_and_preserves_independence(self):
++        spec,=self.run_found(reject="lan")
++        self.assertEqual(spec.type,"founding_deferred")
++        self.assertEqual(spec.truth["declined"],["lan"])
++        self.assertEqual(spec.truth["accepted"],["rui","yun"])
++        self.assertEqual(spec.changes,[])
++        eid=apply_event(self.c,spec)
++        self.assertTrue(all(F.faction_of(self.c,p) is None for p in ("lan","rui","yun")))
++        name=self.c.execute("SELECT name FROM people WHERE id='lan'").fetchone()[0]
++        self.assertTrue(all(f"{name}拒絕" in r[0] for r in self.c.execute("SELECT belief FROM memories WHERE event_id=?",(eid,))))
++        self.assertEqual(self.run_found(now=2880),[])
++        self.assertEqual(len(self.run_found(now=4320)),1)
++    def test_leader_may_not_propose_private_only(self):
++        spec,=self.run_found(hold=True)
++        self.assertEqual(spec.type,"founding_consideration")
++        self.assertEqual(spec.truth["outcome"],"not_proposed")
++        self.assertEqual(len(spec.truth["responses"]),1)
++        self.assertEqual([m.observer_id for m in spec.memories],["rui"])
++        self.assertEqual(spec.changes,())
++    def test_missing_colocation_never_invites(self):
++        meet(self.c,"lan",place="market")
++        self.assertEqual(self.run_found(),[])
++    def test_own_relationship_sways_probability_reverse_does_not(self):
++        grp=["lan","rui","yun"]
++        orig=C._answer(self.c,"lan",1440,"rui",grp)
++        rel_set(self.c,"rui","lan","trust",-0.9)
++        reversed_answer=C._answer(self.c,"lan",1440,"rui",grp)
++        self.assertEqual(orig,reversed_answer)
++        rel_set(self.c,"lan","rui","trust",-0.9)
++        changed=C._answer(self.c,"lan",1440,"rui",grp)
++        self.assertLess(changed["probability"],orig["probability"])
++        self.assertEqual(changed["draw"],orig["draw"])
++    def test_persistent_draw_is_not_a_daily_coin_flip(self):
++        grp=["lan","rui","yun"]
++        first=C._answer(self.c,"lan",1440,"rui",grp)
++        again=C._answer(self.c,"lan",4320,"rui",grp,first)
++        self.assertEqual(first,again)
++        rel_set(self.c,"lan","rui","trust",-0.9)
++        changed=C._answer(self.c,"lan",4320,"rui",grp,first)
++        self.assertEqual(changed["draw"],first["draw"])
++        self.assertLess(changed["probability"],first["probability"])
++    def test_persistent_reask_uses_leader_change_not_other_answers(self):
++        record_pack(self.c,NarrativeMechanicPack("founding_lab",[]),0,{"founding_consent":C.PERSISTENT})
++        old=self.choice(reject="lan")
++        with mock.patch.object(F,"influence",side_effect=lambda c,p: 1 if p=="rui" else 0), mock.patch.object(C,"_answer",side_effect=old):
++            spec,=pack(self.c)._founding(self.c,1440)
++        apply_event(self.c,spec)
++        mut=mock.Mock(side_effect=lambda c,p,now,l,g,*args: old(c,p,now,l,g))
++        with mock.patch.object(F,"influence",side_effect=lambda c,p: 1 if p=="rui" else 0), mock.patch.object(C,"_answer",mut):
++            self.assertEqual(pack(self.c)._founding(self.c,4320),[])
++        self.assertEqual(mut.call_count,1)
++        # Only own leader shift crosses the re-ask threshold; even identical
++        # participant answers are then recorded, not secretly filtered.
++        def shifted(c,p,now,l,g,*args):
++            a=old(c,p,now,l,g)
++            if p==l:a["probability"]=0.6
++            return a
++        with mock.patch.object(F,"influence",side_effect=lambda c,p: 1 if p=="rui" else 0), mock.patch.object(C,"_answer",side_effect=shifted):
++            again,=pack(self.c)._founding(self.c,4320)
++        self.assertEqual(again.truth["changed_choices"],[])
++        self.assertEqual(again.type,"founding_deferred")
++
++    def test_default_stays_automatic(self):
++        c=saga(17);self.addCleanup(c.close)
++        isolate(c)
++        for a,b in (("lan","rui"),("lan","yun"),("rui","yun")):tie(c,a,b)
++        self.assertFalse(C.enabled(c))
++        spec,=pack(c)._founding(c,1440)
++        self.assertEqual(spec.type,"found_faction")
++        self.assertNotIn("responses",spec.truth)
++
++if __name__=="__main__":unittest.main()
+--- a/tests/test_factions.py
++++ b/tests/test_factions.py
+@@ -241,6 +241,21 @@
+         self.assertEqual(t["left_faction"], "qingyun")
+         self.assertGreater(res(self.c, "ming", "tao"), 0.05)  # his old side
+         self.assertEqual(F.faction_of(self.c, "tao"), t["faction"])
++
++    def test_recruiting_a_leader_vacates_the_old_leadership(self):
++        tie(self.c, "mei", "lan")
++        _, old = do(self.c, "recruit", "mei", "lan", roll=0.0)
++        fid=old["faction"]
++        meet(self.c, "mei", "tao", "lan")
++        # qingyun is active and tao is not its leader, so make tao leave
++        # and create another small side by recruiting mei as a free actor.
++        do(self.c, "defect", "tao")
++        _, result=do(self.c, "recruit", "tao", "mei", roll=0.0)
++        self.assertEqual(result["left_faction"],fid)
++        self.assertIsNone(F.leader_of(self.c,fid))
++        self.assertEqual(F.faction_of(self.c,"lan"),fid)
++        self.assertEqual(F.leader_of(self.c,result["faction"]),"tao")
++        self.assertGreater(res(self.c,"lan","mei"),0.2)
+ 
+     def test_leaving_costs_the_grudges_of_those_left(self):
+         _, t = do(self.c, "defect", "tao")
+--- a/tests/test_novel_brief.py
++++ b/tests/test_novel_brief.py
+@@ -93,6 +93,26 @@
+         self.assertEqual(rows[5]["role"],"context_candidate_not_cause")
+         self.assertIn("group_principals_overlap",rows[5]["context_reasons"])
+         self.assertNotIn(7,rows)
++    def test_group_proposal_history_survives_across_chapters(self):
++        self.ev(8,14,"founding_deferred",{"actor":"a","invited":["a","b","c"]})
++        self.ev(9,15,"found_faction",{"actor":"b","members":["a","b","c"],"faction":"new"})
++        b=build(self.c,9)
++        rows={r["event"]:r for r in b["events"]}
++        self.assertEqual(rows[8]["role"],"context_candidate_not_cause")
++        self.assertIn("declared_group_overlap",rows[8]["context_reasons"])
++
++    def test_private_backstory_lane_only_for_own_pov(self):
++        self.ev(8,14,"backstory",{"actor":"c","text":"PRIVATE_C"})
++        self.mem(21,8,14,"我自己的往事","direct_observation","c",8)
++        self.ev(9,15,"backstory",{"actor":"a","text":"PRIVATE_A"})
++        self.mem(22,9,15,"甲自己的往事","direct_observation","a",9)
++        self.ev(10,16,"confession",{"actor":"c","target":"d","outcome":"declined"})
++        self.mem(23,10,16,"丙向丁告白，被拒","direct_observation","c",10)
++        req=request(self.c,build(self.c,10,max_context=0),"c",10)
++        self.assertEqual([m["memory"] for m in req["memories"]],[21,23])
++        self.assertEqual(req["memories"][0]["context_reason"],"own_recorded_backstory_not_arc_cause")
++        self.assertNotIn("甲自己的往事",str(req))
++
+     def test_small_budget_reports_cutoff(self):
+         b=build(self.c,5,max_linked=1,max_context=0)
+         self.assertTrue(b["linked_truncated"])

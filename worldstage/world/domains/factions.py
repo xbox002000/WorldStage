@@ -248,10 +248,14 @@ def _resolve_recruit(conn: sqlite3.Connection, it: Intent, now: int, trigger: st
         if theirs and theirs != fid:  # leaving one side for another: its leader and members hold it against both of them
             truth["left_faction"] = theirs
             lead = leader_of(conn, theirs)
+            # A recruited leader cannot remain leader of a faction they no
+            # longer belong to. Match the existing voluntary-defection rule.
+            if lead == b:
+                changes.append(Change("faction", theirs, "leader_id", value=None))
             for m in members(conn, theirs):
                 if m != b:
-                    d.add(m, b, "resentment", 0.25 if m == lead else 0.08)
-            if lead and lead != a:
+                    d.add(m, b, "resentment", 0.3 if lead == b else 0.25 if m == lead else 0.08)
+            if lead and lead not in (a, b):
                 d.add(lead, a, "resentment", 0.2)
         claim = Claim(b, "member_of", fid)
         claims = [ClaimSpec(claim)]
@@ -345,6 +349,8 @@ class Factions(Domain):
                                beat=("talk", "listen", "focused", "calm", "medium", "static", 4), describe="{a} 向 {b} 拉票", heat=0),
         "succession": EventStyle(caption="接下了這個位子", lines=("從今天起，由他來擔任。",), say=0.0,
                                  describe="{a}接下了這個位子", functions=("payoff", "turn"), first_time=True, heat=1),
+        "founding_deferred": EventStyle(caption="組派未成", describe="{a}提議組派，未能成立", functions=("escalate","turn"), heat=1),
+        "founding_consideration": EventStyle(caption="暫不組派", describe="{a}暫不提出組派", heat=0),
         "found_faction": EventStyle(caption="另立了一派", describe="{a}另立一派", functions=("escalate",), heat=0),
         "succession_pledge": EventStyle(caption="站出來表態，要爭這個位子", lines=("我也想爭這個位子，請各位看我的作為。",), social=True, say=3.0,
                                         beat=("talk", "listen", "focused", "calm", "medium", "static", 4),
@@ -486,6 +492,9 @@ class Factions(Domain):
             changes=changes + d.changes(conn), memories=[MemorySpec(p, text, 1.0) for p in voters])
 
     def _founding(self, conn: sqlite3.Connection, now: int) -> list[EventSpec]:
+        from worldstage.world.domains import founding_consent
+        if founding_consent.enabled(conn):
+            return founding_consent.founding(conn,now)
         out = []
         free = [r[0] for r in conn.execute("SELECT faction_id FROM factions WHERE status = 'dormant' ORDER BY faction_id")]
         taken = set()

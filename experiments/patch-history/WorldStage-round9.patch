@@ -1,0 +1,357 @@
+diff --git a/scripts/loss_story.py b/scripts/loss_story.py
+index 3385f51..22d72d5 100644
+--- a/scripts/loss_story.py
++++ b/scripts/loss_story.py
+@@ -9,6 +9,8 @@ def main():
+     a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False)
+     with closing(sqlite3.connect(a.db.resolve().as_uri()+"?mode=ro",uri=True)) as c:
+         stories=edition(c)
++    if stories and "opening" in stories[0]:
++        (a.out/"opening.md").write_text("\n\n".join(p["text"] for p in stories[0]["opening"])+"\n", encoding="utf-8")
+     (a.out/"story.json").write_text(json.dumps(stories,ensure_ascii=False,indent=2)+"\n")
+     (a.out/"story.md").write_text("\n\n---\n\n".join("\n\n".join(p["text"] for p in s["paragraphs"]) for s in stories)+"\n" if stories
+                                  else "未出現可讀的已知失物決策。\n",encoding="utf-8")
+diff --git a/scripts/loss_trials.py b/scripts/loss_trials.py
+index 57ba2e2..c988bd1 100644
+--- a/scripts/loss_trials.py
++++ b/scripts/loss_trials.py
+@@ -15,12 +15,19 @@ from worldstage.world.simulation import Simulation
+ from worldstage.world.state import audit
+ 
+ 
+-def run(path, seed, enabled, days):
++def run(path, seed, enabled, days, gift=None):
+     path.mkdir(parents=True,exist_ok=False)
+     with closing(connect(str(path/"world.db"))) as conn:
+         init_db(conn,seed)
+-        build_world(conn,seed,"jianghu_drama_v1")
++        if gift:
++            from worldstage.world.mechanics.gifts import build_gift_world
++            build_gift_world(conn, seed)
++        else:
++            build_world(conn,seed,"jianghu_drama_v1")
+         pack=NarrativeMechanicPack("jade_loss_v1", [*PACK.mechanics,MechanicSpec("loss_choice_v1","character")]) if enabled else PACK
++        if gift:
++            choice = MechanicSpec("loss_choice_v1", "character", params={"gift": gift})
++            pack = NarrativeMechanicPack("jade_gift_v1", [*PACK.mechanics, choice])
+         record_pack(conn,pack,0)
+         d=VolitionDecider(seed)
+         Simulation(conn,d,d,set(),feed="synthetic_v1",producer=SpineDirector("greedy",seed)).run(days)
+@@ -29,12 +36,23 @@ def run(path, seed, enabled, days):
+         data=[]
+         for r in conn.execute("SELECT event_id,timestamp,type,parent_event_id,truth FROM events WHERE type IN ('loss_decision','jade_settled','jade_choice','steal','accuse') ORDER BY event_id"):
+             data.append({**dict(r),"truth":json.loads(r["truth"]),"deltas":[dict(x) for x in conn.execute("SELECT * FROM event_deltas WHERE event_id=?",(r["event_id"],))]})
++        if gift:
++            for r in conn.execute("SELECT event_id,timestamp,type,parent_event_id,truth FROM events "
++                                  "WHERE type='backstory' AND json_extract(truth,'$.kind')='gift' ORDER BY event_id DESC"):
++                data.insert(0, {**dict(r), "truth": json.loads(r["truth"]),
++                    "memories": [dict(x) for x in conn.execute("SELECT * FROM memories WHERE event_id=? ORDER BY memory_id", (r[0],))],
++                    "deltas": [dict(x) for x in conn.execute("SELECT * FROM event_deltas WHERE event_id=? ORDER BY delta_id", (r[0],))]})
+         (path/"events.json").write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
+         print(seed,path.name,"decisions",sum(x["type"]=="loss_decision" for x in data),flush=True)
+ 
+ def main():
+     ap=argparse.ArgumentParser(description=__doc__)
+     ap.add_argument("--seed",type=int,required=True);ap.add_argument("--out",type=Path,required=True);ap.add_argument("--days",type=int,default=12)
++    ap.add_argument("--gift-history", action="store_true", help="paired R8 and signed appraisal with identical gift history")
+     a=ap.parse_args()
++    if a.gift_history:
++        for mode in ("observe", "use"):
++            run(a.out / mode, a.seed, True, a.days, mode)
++        return
+     for enabled in (False,True): run(a.out/("loss" if enabled else "baseline"),a.seed,enabled,a.days)
+ if __name__=="__main__": main()
+diff --git a/tests/test_gift_history.py b/tests/test_gift_history.py
+new file mode 100644
+index 0000000..62df999
+--- /dev/null
++++ b/tests/test_gift_history.py
+@@ -0,0 +1,102 @@
++"""Diagnostic fixtures, never reader samples."""
++import json
++import unittest
++
++from worldstage.contracts.mechanic import MechanicSpec
++from worldstage.narrative.loss_choices import edition
++from worldstage.world.db import connect, init_db
++from worldstage.world.events import Change, EventSpec, MemorySpec, apply_event
++from worldstage.world.mechanics.gifts import build_gift_world, known_gifts, meaning
++from worldstage.world.mechanics.jade import Jade, PACK, DUE
++from worldstage.world.mechanics.loss_choice import LossChoice, choose
++from worldstage.world.seed import build_world
++from worldstage.world.state import audit
++
++NOW = DUE * 1440
++
++
++class Gifts(unittest.TestCase):
++    def setUp(self):
++        self.c = self.world(True)
++
++    def world(self, gifts):
++        c = connect()
++        self.addCleanup(c.close)
++        init_db(c, 41)
++        if gifts:
++            build_gift_world(c, 41)
++        else:
++            build_world(c, 41, "jianghu_drama_v1")
++        return c
++
++    def test_both_titles_restored_without_changing_regular_content(self):
++        plain = self.world(False)
++        objects = lambda c: [tuple(r) for r in c.execute("SELECT * FROM objects ORDER BY id")]
++        self.assertEqual(objects(self.c), objects(plain))
++        self.assertEqual([], list(known_gifts(plain, "jun", 10, 0)))
++        self.assertEqual([], audit(self.c))
++        self.assertEqual(meaning(self.c, "ming", "wallet_ming", 10, 0)["donor"], "jun")
++        self.assertEqual(meaning(self.c, "jun", "watch_jun", 10, 0)["donor"], "ming")
++        self.assertIsNone(meaning(self.c, "jun", "wallet_ming", 10, 0))
++        self.assertEqual([], list(known_gifts(self.c, "hao", 10, 0)))
++
++    def test_no_access_before_gift_or_after_loss_cutoff(self):
++        self.assertIsNone(meaning(self.c, "jun", "watch_jun", 10, -1))
++        self.assertIsNone(meaning(self.c, "jun", "watch_jun", 2, NOW))
++
++    def test_hearsay_wrong_reference_no_memory_and_no_transfer(self):
++        for kind in ("told_by", "wrong", "absent", "no title", "no possession", "uncertain"):
++            with self.subTest(kind=kind):
++                c = self.world(False)
++                changes = [Change("object", "wallet_ming", key, value="jun")
++                           for key, excluded in [("owner_person_id", "no possession"), ("rightful_owner_id", "no title")]
++                           if kind != excluded]
++                memory = MemorySpec("jun", "gift", 0.3 if kind == "uncertain" else 1.0,
++                                    source_type="told_by" if kind == "told_by" else "direct_observation",
++                                    source_id="hao" if kind == "told_by" else None,
++                                    about_self=kind != "wrong", about_event_id=1)
++                apply_event(c, EventSpec(0, "backstory", "rule", participants=[("ming","donor"),("jun","recipient")],
++                    truth=dict(kind="gift", actor="ming", target="jun", object="wallet_ming", text="gift"),
++                    changes=changes, memories=[] if kind=="absent" else [memory]))
++                self.assertIsNone(meaning(c, "jun", "wallet_ming", 10, 1))
++
++    def test_absent_or_masked_gift_restores_exact_distribution(self):
++        c = dict(salience=.76, pressure=.4, security=.8, family=.8, planned=False, price=15000,
++                 credit=12000, down=3000, available=5000, value=15000)
++        for price in (15000, None):
++            c["price"] = price
++            for adjustment in (-.4, .4):
++                d = dict(c, gift={"adjustment": adjustment}, use_gift=True)
++                self.assertEqual(choose(c,.4), choose(d,.4,mask_gift=True))
++                self.assertEqual(choose(c,.4), choose(dict(d,gift=None),.4))
++                a, b = choose(c,.4)[1], choose(d,.4)[1]
++                self.assertEqual(a.keys(), b.keys())
++                action = "offer" if price else "seek"
++                self.assertEqual(b[action] > a[action], adjustment > 0)
++
++    def test_only_own_feelings_count(self):
++        def read():
++            return meaning(self.c, "jun", "watch_jun", 10, NOW)
++        before = read()
++        apply_event(self.c, EventSpec(1, "fixture", "rule", changes=[
++            Change("relationship","ming:jun","affection",delta=.1)]))
++        self.assertEqual(before, read())
++        apply_event(self.c, EventSpec(2, "fixture", "rule", changes=[
++            Change("relationship","jun:ming","affection",delta=.1)]))
++        self.assertAlmostEqual(read()["adjustment"] - before["adjustment"], before["fairness"]*.05)
++
++    def test_decision_and_opening_have_sources(self):
++        j = Jade(PACK.mechanics[0])
++        j.on_dawn(self.c,0)
++        j.on_dawn(self.c,DUE)
++        m = LossChoice(MechanicSpec("loss_choice_v1", "character", params={"gift":"use"}))
++        eid = m.before_decision(self.c,"jun",NOW)
++        t = json.loads(self.c.execute("SELECT truth FROM events WHERE event_id=?",(eid,)).fetchone()[0])
++        self.assertEqual(t["context"]["gift"]["event"], 2)
++        self.assertEqual(choose(t["context"],t["draw"],mask_gift=True)[0],t["without_gift"]["selected"])
++        op = edition(self.c)[0]["opening"]
++        self.assertEqual([r["sources"] for r in op[:2]], [[2],[3]])
++        self.assertTrue(all(x["sources"] for x in op))
++        self.assertNotIn("拒絕了",str(op))
++        self.assertNotIn("答應了",str(op))
++        self.assertEqual(audit(self.c), [])
+diff --git a/worldstage/narrative/loss_choices.py b/worldstage/narrative/loss_choices.py
+index e6b874c..7efcd0b 100644
+--- a/worldstage/narrative/loss_choices.py
++++ b/worldstage/narrative/loss_choices.py
+@@ -33,6 +33,28 @@ def edition(conn):
+             add(f"第{_day(event[0])}天，餘債抵清，原本屬於他的{item}歸了{b}。",loss,contract)
+         else:
+             add(f"第{_day(event[0])}天，{item}的所有權轉給了{b}。",loss)
++        opening = None
++        first_id, _, first = decisions[0]
++        if "gift" in first["context"]:
++            from worldstage.world.mechanics.gifts import known_gifts
++            history = [{"text": gift["text"], "sources": [gid], "memory": mid}
++                       for gid, mid, gift in known_gifts(conn, actor, loss, event[0])
++                       if {gift["actor"], gift["target"]} == {actor, owner} or gift["object"] == obj]
++            out[:0] = history
++            opening = list(out)
++            c = first["context"]
++            if c["price"] is not None:
++                if c["credit"]:
++                    terms = (f"先付{c['down']}，再向{b}欠下{c['credit']}" if c["down"]
++                             else f"請{b}把全數{c['credit']}記成新債")
++                    cost = f"若要買回{item}，{a}得{terms}。{b}也可以不答應。"
++                else:
++                    cost = f"若要買回{item}，{a}得拿出{c['price']}。{b}也可以不答應。"
++                opening.append({"text": cost, "sources": [first_id]})
++                question = f"{a}會開這個口嗎？"
++            else:
++                question = f"{a}還想買回{item}嗎？"
++            opening.append({"text": question, "sources": [first_id]})
+         mentioned=set()
+         repeated=[]
+         prev_refusal=None
+@@ -41,6 +63,8 @@ def edition(conn):
+         for eid,ts,t in decisions:
+             c=t["context"];outcome=t["outcome"];day=_day(ts)
+             if outcome=="defer":
++                if opening is not None:
++                    add(f"第{day}天，{a}沒有作決定。",eid)
+                 continue
+             if outcome=="seek":
+                 if outcome not in mentioned:
+@@ -100,7 +124,9 @@ def edition(conn):
+                         add("到這段世界紀錄結束，尚未見到這筆新債的還款。",eid)
+         if repeated:
+             add(f"又有{len(repeated)}次相同條件的請求遭到拒絕。",*repeated)
+-        if all(t["outcome"]=="defer" for _,_,t in decisions):
++        if opening is None and all(t["outcome"]=="defer" for _,_,t in decisions):
+             add("此後他暫緩決定，沒有提出買回，也沒有放棄。",*(d[0] for d in decisions))
+         episodes.append({"actor":actor,"object":obj,"loss":loss,"paragraphs":out})
++        if opening is not None:
++            episodes[-1]["opening"] = opening
+     return episodes
+diff --git a/worldstage/world/mechanics/gifts.py b/worldstage/world/mechanics/gifts.py
+new file mode 100644
+index 0000000..3facb97
+--- /dev/null
++++ b/worldstage/world/mechanics/gifts.py
+@@ -0,0 +1,81 @@
++"""Opt-in Jianghu prehistory. Gifts change both title and possession before day one."""
++import json
++from types import SimpleNamespace
++
++from worldstage.world.content import build_content_world, jianghu_drama
++from worldstage.world.events import Change, EventSpec, MemorySpec, apply_event
++from worldstage.world.profiles import profile
++from worldstage.world.state import WorldError
++
++GIFTS = (("watch_jun", "ming", "jun"), ("wallet_ming", "jun", "ming"))
++
++
++def build_gift_world(conn, seed):
++    # Start at the instant before the gifts. Never edit the shared content module.
++    donors = {obj: donor for obj, donor, _ in GIFTS}
++    objects = [(obj, label, donors.get(obj, owner), value, tags)
++               for obj, label, owner, value, tags in jianghu_drama.OBJECTS]
++    content = SimpleNamespace(**{**vars(jianghu_drama), "OBJECTS": objects})
++    build_content_world(conn, seed, "jianghu_drama_v1", content)
++    for obj, donor, recipient in GIFTS:
++        _give(conn, obj, donor, recipient)
++
++
++def _give(conn, obj, donor, recipient):
++    people = {pid: (name, here) for pid, name, here in conn.execute("SELECT id,name,location_id FROM people")}
++    row = conn.execute("SELECT name FROM objects WHERE id=? AND status='normal' AND rightful_owner_id=? "
++                       "AND owner_person_id=?", (obj, donor, donor)).fetchone()
++    if not row or donor == recipient or people[donor][1] != people[recipient][1]:
++        raise WorldError("a gift requires its owner, the object and a recipient together")
++    text = f"{people[donor][0]}把{row[0]}送給了{people[recipient][0]}。"
++    apply_event(conn, EventSpec(
++        timestamp=0, type="backstory", trigger_type="rule", location_id=people[donor][1],
++        truth={"kind": "gift", "actor": donor, "target": recipient, "object": obj, "text": text},
++        participants=[(donor, "donor"), (recipient, "recipient")],
++        changes=[Change("object", obj, key, value=recipient) for key in ("owner_person_id", "rightful_owner_id")],
++        memories=[MemorySpec(pid, text, 1.0) for pid in (donor, recipient)]))
++
++
++def known_gifts(conn, actor, before, now):
++    """Only the actor's own direct experience. A statement alone cannot confer title."""
++    for eid, raw, mid in conn.execute("""
++        SELECT e.event_id,e.truth,m.memory_id FROM events e
++        JOIN memories m ON m.event_id=e.event_id AND m.about_event_id=e.event_id
++        JOIN event_participants p ON p.event_id=e.event_id AND p.person_id=m.observer_id
++        WHERE e.type='backstory' AND json_extract(e.truth,'$.kind')='gift'
++          AND e.event_id < ? AND e.timestamp<=? AND m.created_at=e.timestamp
++          AND m.observer_id=? AND m.source_type='direct_observation' AND m.confidence>=0.8
++          AND EXISTS (SELECT 1 FROM event_participants d WHERE d.event_id=e.event_id
++                      AND d.role='donor' AND d.person_id=json_extract(e.truth,'$.actor'))
++          AND EXISTS (SELECT 1 FROM event_participants r WHERE r.event_id=e.event_id
++                      AND r.role='recipient' AND r.person_id=json_extract(e.truth,'$.target'))
++          AND m.belief=json_extract(e.truth,'$.text')
++          AND ((p.role='recipient' AND m.observer_id=json_extract(e.truth,'$.target'))
++            OR (p.role='donor' AND m.observer_id=json_extract(e.truth,'$.actor')))
++        ORDER BY e.event_id,m.memory_id""", (before, now, actor)):
++        t = json.loads(raw)
++        if t["actor"] == t["target"]:
++            continue
++        fields = {r[0] for r in conn.execute("""
++            SELECT field FROM event_deltas WHERE event_id=? AND entity_type='object'
++              AND entity_id=? AND old_value=? AND new_value=?""", (eid, t["object"], t["actor"], t["target"]))}
++        if {"owner_person_id", "rightful_owner_id"} <= fields:
++            yield eid, mid, t
++
++
++def meaning(conn, actor, obj, loss, now):
++    """Signed appraisal, not a fixed retrieval bonus. Only the recipient's side of the relation."""
++    for eid, mid, t in known_gifts(conn, actor, loss, now):
++        if t["object"] != obj or t["target"] != actor:
++            continue
++        donor = t["actor"]
++        row = conn.execute("SELECT trust,affection FROM relationships WHERE actor_id=? AND target_id=?",
++                           (actor, donor)).fetchone()
++        p = profile(conn, actor)
++        if row is None or not p or "fairness" not in p.values:
++            return None
++        trust, affection = row
++        fairness = p.values["fairness"]
++        return dict(event=eid, memory=mid, donor=donor, object=obj, trust=trust, affection=affection,
++                    fairness=fairness, adjustment=round(fairness * (trust + affection) / 2, 6))
++    return None
+diff --git a/worldstage/world/mechanics/loss_choice.py b/worldstage/world/mechanics/loss_choice.py
+index e01e620..4474039 100644
+--- a/worldstage/world/mechanics/loss_choice.py
++++ b/worldstage/world/mechanics/loss_choice.py
+@@ -89,7 +89,7 @@ def context(conn, actor, now):
+     return None
+ 
+ 
+-def choose(c, draw, ablate=False):
++def choose(c, draw, ablate=False, *, mask_gift=False):
+     """Same feasible set, same draw, only item-specific loss salience removed."""
+     s=0 if ablate else c["salience"]
+     pressure=c["pressure"]
+@@ -108,6 +108,10 @@ def choose(c, draw, ablate=False):
+         debt_aversion=0.65*c["security"]+0.35*c["family"]
+         scores["abandon"]+=0.25*debt_ratio*debt_aversion
+         scores["offer"]=0.55+1.0*s-0.6*cash_cost*c["security"]-debt_ratio*debt_aversion
++    if c.get("use_gift") and c.get("gift") and not mask_gift:
++        for action in ("seek", "offer"):
++            if action in scores:
++                scores[action] += c["gift"]["adjustment"]
+     weights={k:math.exp(v/0.35) for k,v in scores.items()}
+     total=sum(weights.values()); probs={k:v/total for k,v in weights.items()}
+     x=draw; selected=list(probs)[-1]
+@@ -141,6 +145,11 @@ class LossChoice(Mechanic):
+         if not c:
+             return None
+         draw=rng(world_seed(conn),now,actor,"loss_choice:"+c["object"]).random()
++        mode = self.spec.params.get("gift")
++        if mode in ("observe", "use"):
++            from worldstage.world.mechanics.gifts import meaning
++            c["gift"] = meaning(conn, actor, c["object"], c["loss"], now)
++            c["use_gift"] = mode == "use"
+         selected,probs=choose(c,draw)
+         alternate,ablate_probs=choose(c,draw,ablate=True)
+         outcome=selected; changes=[]; consent=None
+@@ -166,6 +175,9 @@ class LossChoice(Mechanic):
+                "context":c,"selected":selected,"outcome":outcome,"alternatives":probs,
+                "ablation":{"selected":alternate,"alternatives":ablate_probs},
+                "draw":draw,"consent":consent,"text":text}
++        if mode == "use":
++            masked, dist = choose(c, draw, mask_gift=True)
++            truth["without_gift"] = {"selected": masked, "alternatives": dist}
+         people=[(actor,"actor")]+([(owner,"target")] if selected=="offer" else [])
+         memories=[MemorySpec(actor,text,1.0)]+([MemorySpec(owner,text,1.0)] if selected=="offer" else [])
+         eid=apply_event(conn,EventSpec(timestamp=now,type="loss_decision",trigger_type="decision",importance=0.75,

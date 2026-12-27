@@ -53,6 +53,7 @@ class FactLedger:
     def __init__(self, conn: sqlite3.Connection, min_importance: float = MIN_IMPORTANCE, until: int | None = None) -> None:
         self.conn = conn
         self.names = _names(conn)
+        self.person_names = {n for (n,) in conn.execute("SELECT name FROM people") if n and len(n) >= 2}
         self.object_names = {n for (n,) in conn.execute("SELECT name FROM objects") if n and len(n) >= 2}
         self.facts: dict[int, Fact] = {}
         q = "SELECT event_id, timestamp, type, COALESCE(location_id, ''), importance, truth FROM events WHERE importance >= ?"
@@ -128,6 +129,8 @@ class KnowledgeGate:
     def check_line(self, speaker: str, text: str, uses: list[int], at: int) -> list[Violation]:
         out: list[Violation] = []
         L = self.ledger
+        if not uses:
+            out.append(Violation("K7", "severe", speaker, 0, "a line needs an explicit source"))
         for fid in uses:
             f = L.facts.get(fid)
             if f is None:
@@ -142,19 +145,23 @@ class KnowledgeGate:
         seen: set[str] = set()
         for f in L.facts.values():
             words = f.claim_text
-            if len(words) < 5 or words not in text or words in seen or f.ts > at or L.knows(speaker, f.fact_id, at):
+            if len(words) < 5 or words not in text or words in seen or L.knows(speaker, f.fact_id, at):
                 continue
             if mine is None:
                 mine = " ".join(f"{g.claim_text} {L.how(speaker, g.fact_id).belief} {g.summary}" for g in L.known(speaker, at))
             if words not in mine:
                 seen.add(words)
                 out.append(Violation("K3", "severe", speaker, f.fact_id, f"{L.name(speaker)} quotes what they do not know: {words}"))
-        # a thing may be named only if it is in a fact the line stands on: a line cannot hand over, find or hold what the world never gave it
+        # A valid event number alone does not license an unrelated person's name or a new prop.
         things = [o for o in L.object_names if o in text]
-        if things:
+        people = [p for p in L.person_names if p in text and p != L.name(speaker)]
+        if things or people:
             stands = " ".join(f"{L.facts[u].claim_text} {L.facts[u].summary} {(L.how(speaker, u).belief if L.how(speaker, u) else '')}"
                               for u in uses if u in L.facts)
-            for o in things:
+            for p in sorted(people):
+                if p not in stands:
+                    out.append(Violation("K8", "severe", speaker, 0, f"{L.name(speaker)} names {p} without a supporting fact"))
+            for o in sorted(things):
                 if o not in stands:
                     out.append(Violation("K6", "severe", speaker, 0, f"{L.name(speaker)} names {o}, which is in none of the facts the line stands on"))
         return out

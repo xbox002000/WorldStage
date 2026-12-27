@@ -1,0 +1,3026 @@
+[
+  {
+    "seed": 55,
+    "class": "exploration",
+    "base": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [
+          {
+            "worker": "ming",
+            "offer": 2546,
+            "offer_day": 17,
+            "expires_end_day": null,
+            "search_events": [
+              1832,
+              2172,
+              2545
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 2602,
+            "evidence_level": "legacy_sequence_candidate_not_verified",
+            "outcome_day": 17,
+            "decision_memories": [],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                14,
+                16
+              ],
+              "work_events": [
+                2056,
+                2210,
+                2375
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 12466,
+              "last_recorded_balance": 12766,
+              "money_evidence": [
+                {
+                  "event": 2056,
+                  "type": "work",
+                  "old": 12466,
+                  "new": 13966,
+                  "delta": 1500
+                },
+                {
+                  "event": 2086,
+                  "type": "eat",
+                  "old": 13966,
+                  "new": 13166,
+                  "delta": -800
+                },
+                {
+                  "event": 2181,
+                  "type": "upkeep",
+                  "old": 13166,
+                  "new": 12566,
+                  "delta": -600
+                },
+                {
+                  "event": 2210,
+                  "type": "work",
+                  "old": 12566,
+                  "new": 14066,
+                  "delta": 1500
+                },
+                {
+                  "event": 2247,
+                  "type": "eat",
+                  "old": 14066,
+                  "new": 13266,
+                  "delta": -800
+                },
+                {
+                  "event": 2346,
+                  "type": "upkeep",
+                  "old": 13266,
+                  "new": 12666,
+                  "delta": -600
+                },
+                {
+                  "event": 2375,
+                  "type": "work",
+                  "old": 12666,
+                  "new": 14166,
+                  "delta": 1500
+                },
+                {
+                  "event": 2409,
+                  "type": "eat",
+                  "old": 14166,
+                  "new": 13366,
+                  "delta": -800
+                },
+                {
+                  "event": 2498,
+                  "type": "upkeep",
+                  "old": 13366,
+                  "new": 12766,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                18,
+                20
+              ],
+              "work_events": [
+                2684,
+                2848,
+                3018
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 12866,
+              "last_recorded_balance": 13166,
+              "money_evidence": [
+                {
+                  "event": 2684,
+                  "type": "work",
+                  "old": 12866,
+                  "new": 14366,
+                  "delta": 1500
+                },
+                {
+                  "event": 2725,
+                  "type": "eat",
+                  "old": 14366,
+                  "new": 13566,
+                  "delta": -800
+                },
+                {
+                  "event": 2818,
+                  "type": "upkeep",
+                  "old": 13566,
+                  "new": 12966,
+                  "delta": -600
+                },
+                {
+                  "event": 2848,
+                  "type": "work",
+                  "old": 12966,
+                  "new": 14466,
+                  "delta": 1500
+                },
+                {
+                  "event": 2887,
+                  "type": "eat",
+                  "old": 14466,
+                  "new": 13666,
+                  "delta": -800
+                },
+                {
+                  "event": 2990,
+                  "type": "upkeep",
+                  "old": 13666,
+                  "new": 13066,
+                  "delta": -600
+                },
+                {
+                  "event": 3018,
+                  "type": "work",
+                  "old": 13066,
+                  "new": 14566,
+                  "delta": 1500
+                },
+                {
+                  "event": 3053,
+                  "type": "eat",
+                  "old": 14566,
+                  "new": 13766,
+                  "delta": -800
+                },
+                {
+                  "event": 3152,
+                  "type": "upkeep",
+                  "old": 13766,
+                  "new": 13166,
+                  "delta": -600
+                }
+              ]
+            }
+          },
+          {
+            "worker": "jun",
+            "offer": 3106,
+            "offer_day": 20,
+            "expires_end_day": null,
+            "search_events": [
+              1821,
+              2147,
+              2491,
+              3105
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 3301,
+            "evidence_level": "legacy_sequence_candidate_not_verified",
+            "outcome_day": 21,
+            "decision_memories": [],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                18,
+                20
+              ],
+              "work_events": [
+                2682,
+                2846,
+                3021
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 7486,
+              "last_recorded_balance": 7786,
+              "money_evidence": [
+                {
+                  "event": 2682,
+                  "type": "work",
+                  "old": 7486,
+                  "new": 8986,
+                  "delta": 1500
+                },
+                {
+                  "event": 2721,
+                  "type": "eat",
+                  "old": 8986,
+                  "new": 8186,
+                  "delta": -800
+                },
+                {
+                  "event": 2814,
+                  "type": "upkeep",
+                  "old": 8186,
+                  "new": 7586,
+                  "delta": -600
+                },
+                {
+                  "event": 2846,
+                  "type": "work",
+                  "old": 7586,
+                  "new": 9086,
+                  "delta": 1500
+                },
+                {
+                  "event": 2886,
+                  "type": "eat",
+                  "old": 9086,
+                  "new": 8286,
+                  "delta": -800
+                },
+                {
+                  "event": 2986,
+                  "type": "upkeep",
+                  "old": 8286,
+                  "new": 7686,
+                  "delta": -600
+                },
+                {
+                  "event": 3021,
+                  "type": "work",
+                  "old": 7686,
+                  "new": 9186,
+                  "delta": 1500
+                },
+                {
+                  "event": 3055,
+                  "type": "eat",
+                  "old": 9186,
+                  "new": 8386,
+                  "delta": -800
+                },
+                {
+                  "event": 3148,
+                  "type": "upkeep",
+                  "old": 8386,
+                  "new": 7786,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                22,
+                24
+              ],
+              "work_events": [
+                3350,
+                3528,
+                3696
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 1100,
+              "first_recorded_balance": 7886,
+              "last_recorded_balance": 8986,
+              "money_evidence": [
+                {
+                  "event": 3350,
+                  "type": "work",
+                  "old": 7886,
+                  "new": 9386,
+                  "delta": 1500
+                },
+                {
+                  "event": 3374,
+                  "type": "eat",
+                  "old": 9386,
+                  "new": 8586,
+                  "delta": -800
+                },
+                {
+                  "event": 3493,
+                  "type": "upkeep",
+                  "old": 8586,
+                  "new": 7986,
+                  "delta": -600
+                },
+                {
+                  "event": 3528,
+                  "type": "work",
+                  "old": 7986,
+                  "new": 9486,
+                  "delta": 1500
+                },
+                {
+                  "event": 3662,
+                  "type": "upkeep",
+                  "old": 9486,
+                  "new": 8886,
+                  "delta": -600
+                },
+                {
+                  "event": 3696,
+                  "type": "work",
+                  "old": 8886,
+                  "new": 10386,
+                  "delta": 1500
+                },
+                {
+                  "event": 3732,
+                  "type": "eat",
+                  "old": 10386,
+                  "new": 9586,
+                  "delta": -800
+                },
+                {
+                  "event": 3810,
+                  "type": "upkeep",
+                  "old": 9586,
+                  "new": 8986,
+                  "delta": -600
+                }
+              ]
+            }
+          },
+          {
+            "worker": "ming",
+            "offer": 4871,
+            "offer_day": 30,
+            "expires_end_day": null,
+            "search_events": [
+              3938,
+              4317,
+              4870
+            ],
+            "outcome": null,
+            "outcome_event": null,
+            "evidence_level": "open_at_cutoff"
+          }
+        ],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          1821,
+          16941,
+          "job_search",
+          "jun"
+        ],
+        [
+          1832,
+          16951,
+          "job_search",
+          "ming"
+        ],
+        [
+          2135,
+          19812,
+          "job_search",
+          "kai"
+        ],
+        [
+          2147,
+          19833,
+          "job_search",
+          "jun"
+        ],
+        [
+          2172,
+          20011,
+          "job_search",
+          "ming"
+        ],
+        [
+          2491,
+          22889,
+          "job_search",
+          "jun"
+        ],
+        [
+          2492,
+          22892,
+          "job_search",
+          "kai"
+        ],
+        [
+          2545,
+          23777,
+          "job_search",
+          "ming"
+        ],
+        [
+          2546,
+          23777,
+          "job_offer",
+          "ming"
+        ],
+        [
+          2602,
+          24132,
+          "decline_offer",
+          "ming"
+        ],
+        [
+          2777,
+          25592,
+          "job_search",
+          "tao"
+        ],
+        [
+          2867,
+          26654,
+          "job_search",
+          "kai"
+        ],
+        [
+          3105,
+          28456,
+          "job_search",
+          "jun"
+        ],
+        [
+          3106,
+          28456,
+          "job_offer",
+          "jun"
+        ],
+        [
+          3138,
+          28634,
+          "job_search",
+          "tao"
+        ],
+        [
+          3301,
+          30083,
+          "decline_offer",
+          "jun"
+        ],
+        [
+          3313,
+          30092,
+          "job_search",
+          "kai"
+        ],
+        [
+          3480,
+          31527,
+          "job_search",
+          "tao"
+        ],
+        [
+          3803,
+          34407,
+          "job_search",
+          "tao"
+        ],
+        [
+          3938,
+          35656,
+          "job_search",
+          "ming"
+        ],
+        [
+          4317,
+          38551,
+          "job_search",
+          "ming"
+        ],
+        [
+          4683,
+          41593,
+          "job_search",
+          "jun"
+        ],
+        [
+          4870,
+          43047,
+          "job_search",
+          "ming"
+        ],
+        [
+          4871,
+          43047,
+          "job_offer",
+          "ming"
+        ]
+      ],
+      "sha256": "0848d4fec979da8128a63072b431310e06f3d6681690525511b8ad2770f1d0b8"
+    },
+    "fix": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [
+          {
+            "worker": "ming",
+            "offer": 2546,
+            "offer_day": 17,
+            "expires_end_day": 19,
+            "search_events": [
+              1832,
+              2172,
+              2545
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 2602,
+            "evidence_level": "explicit_offer_link",
+            "outcome_day": 17,
+            "decision_memories": [
+              {
+                "observer": "ming",
+                "belief": "我拒絕了邀請，決定留下",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                14,
+                16
+              ],
+              "work_events": [
+                2056,
+                2210,
+                2375
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 12466,
+              "last_recorded_balance": 12766,
+              "money_evidence": [
+                {
+                  "event": 2056,
+                  "type": "work",
+                  "old": 12466,
+                  "new": 13966,
+                  "delta": 1500
+                },
+                {
+                  "event": 2086,
+                  "type": "eat",
+                  "old": 13966,
+                  "new": 13166,
+                  "delta": -800
+                },
+                {
+                  "event": 2181,
+                  "type": "upkeep",
+                  "old": 13166,
+                  "new": 12566,
+                  "delta": -600
+                },
+                {
+                  "event": 2210,
+                  "type": "work",
+                  "old": 12566,
+                  "new": 14066,
+                  "delta": 1500
+                },
+                {
+                  "event": 2247,
+                  "type": "eat",
+                  "old": 14066,
+                  "new": 13266,
+                  "delta": -800
+                },
+                {
+                  "event": 2346,
+                  "type": "upkeep",
+                  "old": 13266,
+                  "new": 12666,
+                  "delta": -600
+                },
+                {
+                  "event": 2375,
+                  "type": "work",
+                  "old": 12666,
+                  "new": 14166,
+                  "delta": 1500
+                },
+                {
+                  "event": 2409,
+                  "type": "eat",
+                  "old": 14166,
+                  "new": 13366,
+                  "delta": -800
+                },
+                {
+                  "event": 2498,
+                  "type": "upkeep",
+                  "old": 13366,
+                  "new": 12766,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                18,
+                20
+              ],
+              "work_events": [
+                2684,
+                2848,
+                3018
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 12866,
+              "last_recorded_balance": 13166,
+              "money_evidence": [
+                {
+                  "event": 2684,
+                  "type": "work",
+                  "old": 12866,
+                  "new": 14366,
+                  "delta": 1500
+                },
+                {
+                  "event": 2725,
+                  "type": "eat",
+                  "old": 14366,
+                  "new": 13566,
+                  "delta": -800
+                },
+                {
+                  "event": 2818,
+                  "type": "upkeep",
+                  "old": 13566,
+                  "new": 12966,
+                  "delta": -600
+                },
+                {
+                  "event": 2848,
+                  "type": "work",
+                  "old": 12966,
+                  "new": 14466,
+                  "delta": 1500
+                },
+                {
+                  "event": 2887,
+                  "type": "eat",
+                  "old": 14466,
+                  "new": 13666,
+                  "delta": -800
+                },
+                {
+                  "event": 2990,
+                  "type": "upkeep",
+                  "old": 13666,
+                  "new": 13066,
+                  "delta": -600
+                },
+                {
+                  "event": 3018,
+                  "type": "work",
+                  "old": 13066,
+                  "new": 14566,
+                  "delta": 1500
+                },
+                {
+                  "event": 3053,
+                  "type": "eat",
+                  "old": 14566,
+                  "new": 13766,
+                  "delta": -800
+                },
+                {
+                  "event": 3152,
+                  "type": "upkeep",
+                  "old": 13766,
+                  "new": 13166,
+                  "delta": -600
+                }
+              ]
+            }
+          },
+          {
+            "worker": "jun",
+            "offer": 3106,
+            "offer_day": 20,
+            "expires_end_day": 22,
+            "search_events": [
+              1821,
+              2147,
+              2491,
+              3105
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 3301,
+            "evidence_level": "explicit_offer_link",
+            "outcome_day": 21,
+            "decision_memories": [
+              {
+                "observer": "jun",
+                "belief": "我拒絕了邀請，決定留下",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                18,
+                20
+              ],
+              "work_events": [
+                2682,
+                2846,
+                3021
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 7486,
+              "last_recorded_balance": 7786,
+              "money_evidence": [
+                {
+                  "event": 2682,
+                  "type": "work",
+                  "old": 7486,
+                  "new": 8986,
+                  "delta": 1500
+                },
+                {
+                  "event": 2721,
+                  "type": "eat",
+                  "old": 8986,
+                  "new": 8186,
+                  "delta": -800
+                },
+                {
+                  "event": 2814,
+                  "type": "upkeep",
+                  "old": 8186,
+                  "new": 7586,
+                  "delta": -600
+                },
+                {
+                  "event": 2846,
+                  "type": "work",
+                  "old": 7586,
+                  "new": 9086,
+                  "delta": 1500
+                },
+                {
+                  "event": 2886,
+                  "type": "eat",
+                  "old": 9086,
+                  "new": 8286,
+                  "delta": -800
+                },
+                {
+                  "event": 2986,
+                  "type": "upkeep",
+                  "old": 8286,
+                  "new": 7686,
+                  "delta": -600
+                },
+                {
+                  "event": 3021,
+                  "type": "work",
+                  "old": 7686,
+                  "new": 9186,
+                  "delta": 1500
+                },
+                {
+                  "event": 3055,
+                  "type": "eat",
+                  "old": 9186,
+                  "new": 8386,
+                  "delta": -800
+                },
+                {
+                  "event": 3148,
+                  "type": "upkeep",
+                  "old": 8386,
+                  "new": 7786,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                22,
+                24
+              ],
+              "work_events": [
+                3350,
+                3528,
+                3696
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 1100,
+              "first_recorded_balance": 7886,
+              "last_recorded_balance": 8986,
+              "money_evidence": [
+                {
+                  "event": 3350,
+                  "type": "work",
+                  "old": 7886,
+                  "new": 9386,
+                  "delta": 1500
+                },
+                {
+                  "event": 3374,
+                  "type": "eat",
+                  "old": 9386,
+                  "new": 8586,
+                  "delta": -800
+                },
+                {
+                  "event": 3493,
+                  "type": "upkeep",
+                  "old": 8586,
+                  "new": 7986,
+                  "delta": -600
+                },
+                {
+                  "event": 3528,
+                  "type": "work",
+                  "old": 7986,
+                  "new": 9486,
+                  "delta": 1500
+                },
+                {
+                  "event": 3662,
+                  "type": "upkeep",
+                  "old": 9486,
+                  "new": 8886,
+                  "delta": -600
+                },
+                {
+                  "event": 3696,
+                  "type": "work",
+                  "old": 8886,
+                  "new": 10386,
+                  "delta": 1500
+                },
+                {
+                  "event": 3732,
+                  "type": "eat",
+                  "old": 10386,
+                  "new": 9586,
+                  "delta": -800
+                },
+                {
+                  "event": 3810,
+                  "type": "upkeep",
+                  "old": 9586,
+                  "new": 8986,
+                  "delta": -600
+                }
+              ]
+            }
+          },
+          {
+            "worker": "ming",
+            "offer": 4871,
+            "offer_day": 30,
+            "expires_end_day": 32,
+            "search_events": [
+              3938,
+              4317,
+              4870
+            ],
+            "outcome": null,
+            "outcome_event": null,
+            "evidence_level": "open_at_cutoff"
+          }
+        ],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          1821,
+          16941,
+          "job_search",
+          "jun"
+        ],
+        [
+          1832,
+          16951,
+          "job_search",
+          "ming"
+        ],
+        [
+          2135,
+          19812,
+          "job_search",
+          "kai"
+        ],
+        [
+          2147,
+          19833,
+          "job_search",
+          "jun"
+        ],
+        [
+          2172,
+          20011,
+          "job_search",
+          "ming"
+        ],
+        [
+          2491,
+          22889,
+          "job_search",
+          "jun"
+        ],
+        [
+          2492,
+          22892,
+          "job_search",
+          "kai"
+        ],
+        [
+          2545,
+          23777,
+          "job_search",
+          "ming"
+        ],
+        [
+          2546,
+          23777,
+          "job_offer",
+          "ming"
+        ],
+        [
+          2602,
+          24132,
+          "decline_offer",
+          "ming"
+        ],
+        [
+          2777,
+          25592,
+          "job_search",
+          "tao"
+        ],
+        [
+          2867,
+          26654,
+          "job_search",
+          "kai"
+        ],
+        [
+          3105,
+          28456,
+          "job_search",
+          "jun"
+        ],
+        [
+          3106,
+          28456,
+          "job_offer",
+          "jun"
+        ],
+        [
+          3138,
+          28634,
+          "job_search",
+          "tao"
+        ],
+        [
+          3301,
+          30083,
+          "decline_offer",
+          "jun"
+        ],
+        [
+          3313,
+          30092,
+          "job_search",
+          "kai"
+        ],
+        [
+          3480,
+          31527,
+          "job_search",
+          "tao"
+        ],
+        [
+          3803,
+          34407,
+          "job_search",
+          "tao"
+        ],
+        [
+          3938,
+          35656,
+          "job_search",
+          "ming"
+        ],
+        [
+          4317,
+          38551,
+          "job_search",
+          "ming"
+        ],
+        [
+          4683,
+          41593,
+          "job_search",
+          "jun"
+        ],
+        [
+          4870,
+          43047,
+          "job_search",
+          "ming"
+        ],
+        [
+          4871,
+          43047,
+          "job_offer",
+          "ming"
+        ]
+      ],
+      "sha256": "0aa26f3aa5cf88a67a2083e20bb55f68f89b3f3ed9cb45c1b10a767b62dbf4e9"
+    },
+    "same_work_actions": true
+  },
+  {
+    "seed": 4701,
+    "class": "exploration",
+    "base": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [
+          {
+            "worker": "kai",
+            "offer": 2472,
+            "offer_day": 16,
+            "expires_end_day": null,
+            "search_events": [
+              1105,
+              1813,
+              2140,
+              2471
+            ],
+            "outcome": "resign",
+            "outcome_event": 2774,
+            "evidence_level": "legacy_sequence_candidate_not_verified",
+            "outcome_day": 18,
+            "decision_memories": [
+              {
+                "observer": "kai",
+                "belief": "阿凱離開了office",
+                "source": "direct_observation"
+              },
+              {
+                "observer": "hao",
+                "belief": "阿凱離開了office",
+                "source": "direct_observation"
+              },
+              {
+                "observer": "jun",
+                "belief": "阿凱離開了office",
+                "source": "direct_observation"
+              },
+              {
+                "observer": "ming",
+                "belief": "阿凱離開了office",
+                "source": "direct_observation"
+              },
+              {
+                "observer": "tao",
+                "belief": "阿凱離開了office",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [
+              {
+                "entity": "work.employed.kai",
+                "old": 1.0,
+                "new": 0.0
+              }
+            ],
+            "before": {
+              "available": true,
+              "days": [
+                15,
+                17
+              ],
+              "work_events": [
+                2200,
+                2379,
+                2553
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 16305,
+              "last_recorded_balance": 16605,
+              "money_evidence": [
+                {
+                  "event": 2200,
+                  "type": "work",
+                  "old": 16305,
+                  "new": 17805,
+                  "delta": 1500
+                },
+                {
+                  "event": 2243,
+                  "type": "eat",
+                  "old": 17805,
+                  "new": 17005,
+                  "delta": -800
+                },
+                {
+                  "event": 2348,
+                  "type": "upkeep",
+                  "old": 17005,
+                  "new": 16405,
+                  "delta": -600
+                },
+                {
+                  "event": 2379,
+                  "type": "work",
+                  "old": 16405,
+                  "new": 17905,
+                  "delta": 1500
+                },
+                {
+                  "event": 2415,
+                  "type": "eat",
+                  "old": 17905,
+                  "new": 17105,
+                  "delta": -800
+                },
+                {
+                  "event": 2522,
+                  "type": "upkeep",
+                  "old": 17105,
+                  "new": 16505,
+                  "delta": -600
+                },
+                {
+                  "event": 2553,
+                  "type": "work",
+                  "old": 16505,
+                  "new": 18005,
+                  "delta": 1500
+                },
+                {
+                  "event": 2590,
+                  "type": "eat",
+                  "old": 18005,
+                  "new": 17205,
+                  "delta": -800
+                },
+                {
+                  "event": 2683,
+                  "type": "upkeep",
+                  "old": 17205,
+                  "new": 16605,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                19,
+                21
+              ],
+              "work_events": [],
+              "recorded_work_income_cents": 0,
+              "recorded_net_cash_delta_cents": -1500,
+              "first_recorded_balance": 17605,
+              "last_recorded_balance": 16105,
+              "money_evidence": [
+                {
+                  "event": 2925,
+                  "type": "eat",
+                  "old": 17605,
+                  "new": 16805,
+                  "delta": -800
+                },
+                {
+                  "event": 3016,
+                  "type": "upkeep",
+                  "old": 16805,
+                  "new": 17105,
+                  "delta": 300
+                },
+                {
+                  "event": 3083,
+                  "type": "eat",
+                  "old": 17105,
+                  "new": 16305,
+                  "delta": -800
+                },
+                {
+                  "event": 3179,
+                  "type": "upkeep",
+                  "old": 16305,
+                  "new": 16605,
+                  "delta": 300
+                },
+                {
+                  "event": 3251,
+                  "type": "eat",
+                  "old": 16605,
+                  "new": 15805,
+                  "delta": -800
+                },
+                {
+                  "event": 3351,
+                  "type": "upkeep",
+                  "old": 15805,
+                  "new": 16105,
+                  "delta": 300
+                }
+              ]
+            }
+          },
+          {
+            "worker": "ming",
+            "offer": 3743,
+            "offer_day": 24,
+            "expires_end_day": null,
+            "search_events": [
+              2411,
+              2846,
+              3311,
+              3742
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 3805,
+            "evidence_level": "legacy_sequence_candidate_not_verified",
+            "outcome_day": 24,
+            "decision_memories": [],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                21,
+                23
+              ],
+              "work_events": [
+                3211,
+                3385,
+                3531
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 6362,
+              "last_recorded_balance": 6662,
+              "money_evidence": [
+                {
+                  "event": 3211,
+                  "type": "work",
+                  "old": 6362,
+                  "new": 7862,
+                  "delta": 1500
+                },
+                {
+                  "event": 3250,
+                  "type": "eat",
+                  "old": 7862,
+                  "new": 7062,
+                  "delta": -800
+                },
+                {
+                  "event": 3354,
+                  "type": "upkeep",
+                  "old": 7062,
+                  "new": 6462,
+                  "delta": -600
+                },
+                {
+                  "event": 3385,
+                  "type": "work",
+                  "old": 6462,
+                  "new": 7962,
+                  "delta": 1500
+                },
+                {
+                  "event": 3415,
+                  "type": "eat",
+                  "old": 7962,
+                  "new": 7162,
+                  "delta": -800
+                },
+                {
+                  "event": 3501,
+                  "type": "upkeep",
+                  "old": 7162,
+                  "new": 6562,
+                  "delta": -600
+                },
+                {
+                  "event": 3531,
+                  "type": "work",
+                  "old": 6562,
+                  "new": 8062,
+                  "delta": 1500
+                },
+                {
+                  "event": 3566,
+                  "type": "eat",
+                  "old": 8062,
+                  "new": 7262,
+                  "delta": -800
+                },
+                {
+                  "event": 3682,
+                  "type": "upkeep",
+                  "old": 7262,
+                  "new": 6662,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                25,
+                27
+              ],
+              "work_events": [
+                3882,
+                4053,
+                4219
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 6762,
+              "last_recorded_balance": 7062,
+              "money_evidence": [
+                {
+                  "event": 3882,
+                  "type": "work",
+                  "old": 6762,
+                  "new": 8262,
+                  "delta": 1500
+                },
+                {
+                  "event": 3921,
+                  "type": "eat",
+                  "old": 8262,
+                  "new": 7462,
+                  "delta": -800
+                },
+                {
+                  "event": 4022,
+                  "type": "upkeep",
+                  "old": 7462,
+                  "new": 6862,
+                  "delta": -600
+                },
+                {
+                  "event": 4053,
+                  "type": "work",
+                  "old": 6862,
+                  "new": 8362,
+                  "delta": 1500
+                },
+                {
+                  "event": 4091,
+                  "type": "eat",
+                  "old": 8362,
+                  "new": 7562,
+                  "delta": -800
+                },
+                {
+                  "event": 4185,
+                  "type": "upkeep",
+                  "old": 7562,
+                  "new": 6962,
+                  "delta": -600
+                },
+                {
+                  "event": 4219,
+                  "type": "work",
+                  "old": 6962,
+                  "new": 8462,
+                  "delta": 1500
+                },
+                {
+                  "event": 4259,
+                  "type": "eat",
+                  "old": 8462,
+                  "new": 7662,
+                  "delta": -800
+                },
+                {
+                  "event": 4358,
+                  "type": "upkeep",
+                  "old": 7662,
+                  "new": 7062,
+                  "delta": -600
+                }
+              ]
+            }
+          },
+          {
+            "worker": "jun",
+            "offer": 3983,
+            "offer_day": 25,
+            "expires_end_day": null,
+            "search_events": [
+              2912,
+              3246,
+              3564,
+              3982
+            ],
+            "outcome": "resign",
+            "outcome_event": 4006,
+            "evidence_level": "legacy_sequence_candidate_not_verified",
+            "outcome_day": 25,
+            "decision_memories": [
+              {
+                "observer": "jun",
+                "belief": "阿俊離開了office",
+                "source": "direct_observation"
+              },
+              {
+                "observer": "hao",
+                "belief": "阿俊離開了office",
+                "source": "direct_observation"
+              },
+              {
+                "observer": "ming",
+                "belief": "阿俊離開了office",
+                "source": "direct_observation"
+              },
+              {
+                "observer": "tao",
+                "belief": "阿俊離開了office",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [
+              {
+                "entity": "work.employed.jun",
+                "old": 1.0,
+                "new": 0.0
+              }
+            ],
+            "before": {
+              "available": true,
+              "days": [
+                22,
+                24
+              ],
+              "work_events": [
+                3382,
+                3532,
+                3715
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 3014,
+              "last_recorded_balance": 3314,
+              "money_evidence": [
+                {
+                  "event": 3382,
+                  "type": "work",
+                  "old": 3014,
+                  "new": 4514,
+                  "delta": 1500
+                },
+                {
+                  "event": 3414,
+                  "type": "eat",
+                  "old": 4514,
+                  "new": 3714,
+                  "delta": -800
+                },
+                {
+                  "event": 3497,
+                  "type": "upkeep",
+                  "old": 3714,
+                  "new": 3114,
+                  "delta": -600
+                },
+                {
+                  "event": 3532,
+                  "type": "work",
+                  "old": 3114,
+                  "new": 4614,
+                  "delta": 1500
+                },
+                {
+                  "event": 3570,
+                  "type": "eat",
+                  "old": 4614,
+                  "new": 3814,
+                  "delta": -800
+                },
+                {
+                  "event": 3678,
+                  "type": "upkeep",
+                  "old": 3814,
+                  "new": 3214,
+                  "delta": -600
+                },
+                {
+                  "event": 3715,
+                  "type": "work",
+                  "old": 3214,
+                  "new": 4714,
+                  "delta": 1500
+                },
+                {
+                  "event": 3750,
+                  "type": "eat",
+                  "old": 4714,
+                  "new": 3914,
+                  "delta": -800
+                },
+                {
+                  "event": 3846,
+                  "type": "upkeep",
+                  "old": 3914,
+                  "new": 3314,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                26,
+                28
+              ],
+              "work_events": [],
+              "recorded_work_income_cents": 0,
+              "recorded_net_cash_delta_cents": -1500,
+              "first_recorded_balance": 4314,
+              "last_recorded_balance": 2814,
+              "money_evidence": [
+                {
+                  "event": 4090,
+                  "type": "eat",
+                  "old": 4314,
+                  "new": 3514,
+                  "delta": -800
+                },
+                {
+                  "event": 4181,
+                  "type": "upkeep",
+                  "old": 3514,
+                  "new": 3814,
+                  "delta": 300
+                },
+                {
+                  "event": 4255,
+                  "type": "eat",
+                  "old": 3814,
+                  "new": 3014,
+                  "delta": -800
+                },
+                {
+                  "event": 4354,
+                  "type": "upkeep",
+                  "old": 3014,
+                  "new": 3314,
+                  "delta": 300
+                },
+                {
+                  "event": 4431,
+                  "type": "eat",
+                  "old": 3314,
+                  "new": 2514,
+                  "delta": -800
+                },
+                {
+                  "event": 4542,
+                  "type": "upkeep",
+                  "old": 2514,
+                  "new": 2814,
+                  "delta": 300
+                }
+              ]
+            }
+          }
+        ],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          1105,
+          10825,
+          "job_search",
+          "kai"
+        ],
+        [
+          1813,
+          16931,
+          "job_search",
+          "kai"
+        ],
+        [
+          1902,
+          18010,
+          "job_search",
+          "tao"
+        ],
+        [
+          2140,
+          19829,
+          "job_search",
+          "kai"
+        ],
+        [
+          2408,
+          22343,
+          "job_search",
+          "tao"
+        ],
+        [
+          2411,
+          22348,
+          "job_search",
+          "ming"
+        ],
+        [
+          2471,
+          22714,
+          "job_search",
+          "kai"
+        ],
+        [
+          2472,
+          22714,
+          "job_offer",
+          "kai"
+        ],
+        [
+          2774,
+          25386,
+          "resign",
+          "kai"
+        ],
+        [
+          2812,
+          25595,
+          "job_search",
+          "tao"
+        ],
+        [
+          2846,
+          25768,
+          "job_search",
+          "ming"
+        ],
+        [
+          2912,
+          26661,
+          "job_search",
+          "jun"
+        ],
+        [
+          3227,
+          29532,
+          "job_search",
+          "tao"
+        ],
+        [
+          3246,
+          29546,
+          "job_search",
+          "jun"
+        ],
+        [
+          3311,
+          29915,
+          "job_search",
+          "ming"
+        ],
+        [
+          3564,
+          32429,
+          "job_search",
+          "jun"
+        ],
+        [
+          3742,
+          33869,
+          "job_search",
+          "ming"
+        ],
+        [
+          3743,
+          33869,
+          "job_offer",
+          "ming"
+        ],
+        [
+          3805,
+          34227,
+          "decline_offer",
+          "ming"
+        ],
+        [
+          3982,
+          35667,
+          "job_search",
+          "jun"
+        ],
+        [
+          3983,
+          35667,
+          "job_offer",
+          "jun"
+        ],
+        [
+          4006,
+          35833,
+          "resign",
+          "jun"
+        ]
+      ],
+      "sha256": "383d0ff0edc0fc1c412efdffd957ff49f1ea4d79db53d2f9289e6bdab8faf117"
+    },
+    "fix": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [
+          {
+            "worker": "kai",
+            "offer": 2472,
+            "offer_day": 16,
+            "expires_end_day": 18,
+            "search_events": [
+              1105,
+              1813,
+              2140,
+              2471
+            ],
+            "outcome": "resign",
+            "outcome_event": 2774,
+            "evidence_level": "explicit_offer_link",
+            "outcome_day": 18,
+            "decision_memories": [
+              {
+                "observer": "kai",
+                "belief": "我接受了邀請，辭職了",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [
+              {
+                "entity": "work.employed.kai",
+                "old": 1.0,
+                "new": 0.0
+              }
+            ],
+            "before": {
+              "available": true,
+              "days": [
+                15,
+                17
+              ],
+              "work_events": [
+                2200,
+                2379,
+                2553
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 16305,
+              "last_recorded_balance": 16605,
+              "money_evidence": [
+                {
+                  "event": 2200,
+                  "type": "work",
+                  "old": 16305,
+                  "new": 17805,
+                  "delta": 1500
+                },
+                {
+                  "event": 2243,
+                  "type": "eat",
+                  "old": 17805,
+                  "new": 17005,
+                  "delta": -800
+                },
+                {
+                  "event": 2348,
+                  "type": "upkeep",
+                  "old": 17005,
+                  "new": 16405,
+                  "delta": -600
+                },
+                {
+                  "event": 2379,
+                  "type": "work",
+                  "old": 16405,
+                  "new": 17905,
+                  "delta": 1500
+                },
+                {
+                  "event": 2415,
+                  "type": "eat",
+                  "old": 17905,
+                  "new": 17105,
+                  "delta": -800
+                },
+                {
+                  "event": 2522,
+                  "type": "upkeep",
+                  "old": 17105,
+                  "new": 16505,
+                  "delta": -600
+                },
+                {
+                  "event": 2553,
+                  "type": "work",
+                  "old": 16505,
+                  "new": 18005,
+                  "delta": 1500
+                },
+                {
+                  "event": 2590,
+                  "type": "eat",
+                  "old": 18005,
+                  "new": 17205,
+                  "delta": -800
+                },
+                {
+                  "event": 2683,
+                  "type": "upkeep",
+                  "old": 17205,
+                  "new": 16605,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                19,
+                21
+              ],
+              "work_events": [],
+              "recorded_work_income_cents": 0,
+              "recorded_net_cash_delta_cents": -1500,
+              "first_recorded_balance": 17605,
+              "last_recorded_balance": 16105,
+              "money_evidence": [
+                {
+                  "event": 2925,
+                  "type": "eat",
+                  "old": 17605,
+                  "new": 16805,
+                  "delta": -800
+                },
+                {
+                  "event": 3016,
+                  "type": "upkeep",
+                  "old": 16805,
+                  "new": 17105,
+                  "delta": 300
+                },
+                {
+                  "event": 3083,
+                  "type": "eat",
+                  "old": 17105,
+                  "new": 16305,
+                  "delta": -800
+                },
+                {
+                  "event": 3179,
+                  "type": "upkeep",
+                  "old": 16305,
+                  "new": 16605,
+                  "delta": 300
+                },
+                {
+                  "event": 3251,
+                  "type": "eat",
+                  "old": 16605,
+                  "new": 15805,
+                  "delta": -800
+                },
+                {
+                  "event": 3351,
+                  "type": "upkeep",
+                  "old": 15805,
+                  "new": 16105,
+                  "delta": 300
+                }
+              ]
+            }
+          },
+          {
+            "worker": "ming",
+            "offer": 3743,
+            "offer_day": 24,
+            "expires_end_day": 26,
+            "search_events": [
+              2411,
+              2846,
+              3311,
+              3742
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 3805,
+            "evidence_level": "explicit_offer_link",
+            "outcome_day": 24,
+            "decision_memories": [
+              {
+                "observer": "ming",
+                "belief": "我拒絕了邀請，決定留下",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                21,
+                23
+              ],
+              "work_events": [
+                3211,
+                3385,
+                3531
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 6362,
+              "last_recorded_balance": 6662,
+              "money_evidence": [
+                {
+                  "event": 3211,
+                  "type": "work",
+                  "old": 6362,
+                  "new": 7862,
+                  "delta": 1500
+                },
+                {
+                  "event": 3250,
+                  "type": "eat",
+                  "old": 7862,
+                  "new": 7062,
+                  "delta": -800
+                },
+                {
+                  "event": 3354,
+                  "type": "upkeep",
+                  "old": 7062,
+                  "new": 6462,
+                  "delta": -600
+                },
+                {
+                  "event": 3385,
+                  "type": "work",
+                  "old": 6462,
+                  "new": 7962,
+                  "delta": 1500
+                },
+                {
+                  "event": 3415,
+                  "type": "eat",
+                  "old": 7962,
+                  "new": 7162,
+                  "delta": -800
+                },
+                {
+                  "event": 3501,
+                  "type": "upkeep",
+                  "old": 7162,
+                  "new": 6562,
+                  "delta": -600
+                },
+                {
+                  "event": 3531,
+                  "type": "work",
+                  "old": 6562,
+                  "new": 8062,
+                  "delta": 1500
+                },
+                {
+                  "event": 3566,
+                  "type": "eat",
+                  "old": 8062,
+                  "new": 7262,
+                  "delta": -800
+                },
+                {
+                  "event": 3682,
+                  "type": "upkeep",
+                  "old": 7262,
+                  "new": 6662,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                25,
+                27
+              ],
+              "work_events": [
+                3882,
+                4053,
+                4219
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 6762,
+              "last_recorded_balance": 7062,
+              "money_evidence": [
+                {
+                  "event": 3882,
+                  "type": "work",
+                  "old": 6762,
+                  "new": 8262,
+                  "delta": 1500
+                },
+                {
+                  "event": 3921,
+                  "type": "eat",
+                  "old": 8262,
+                  "new": 7462,
+                  "delta": -800
+                },
+                {
+                  "event": 4022,
+                  "type": "upkeep",
+                  "old": 7462,
+                  "new": 6862,
+                  "delta": -600
+                },
+                {
+                  "event": 4053,
+                  "type": "work",
+                  "old": 6862,
+                  "new": 8362,
+                  "delta": 1500
+                },
+                {
+                  "event": 4091,
+                  "type": "eat",
+                  "old": 8362,
+                  "new": 7562,
+                  "delta": -800
+                },
+                {
+                  "event": 4185,
+                  "type": "upkeep",
+                  "old": 7562,
+                  "new": 6962,
+                  "delta": -600
+                },
+                {
+                  "event": 4219,
+                  "type": "work",
+                  "old": 6962,
+                  "new": 8462,
+                  "delta": 1500
+                },
+                {
+                  "event": 4259,
+                  "type": "eat",
+                  "old": 8462,
+                  "new": 7662,
+                  "delta": -800
+                },
+                {
+                  "event": 4358,
+                  "type": "upkeep",
+                  "old": 7662,
+                  "new": 7062,
+                  "delta": -600
+                }
+              ]
+            }
+          },
+          {
+            "worker": "jun",
+            "offer": 3983,
+            "offer_day": 25,
+            "expires_end_day": 27,
+            "search_events": [
+              2912,
+              3246,
+              3564,
+              3982
+            ],
+            "outcome": "resign",
+            "outcome_event": 4006,
+            "evidence_level": "explicit_offer_link",
+            "outcome_day": 25,
+            "decision_memories": [
+              {
+                "observer": "jun",
+                "belief": "我接受了邀請，辭職了",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [
+              {
+                "entity": "work.employed.jun",
+                "old": 1.0,
+                "new": 0.0
+              }
+            ],
+            "before": {
+              "available": true,
+              "days": [
+                22,
+                24
+              ],
+              "work_events": [
+                3382,
+                3532,
+                3715
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 3014,
+              "last_recorded_balance": 3314,
+              "money_evidence": [
+                {
+                  "event": 3382,
+                  "type": "work",
+                  "old": 3014,
+                  "new": 4514,
+                  "delta": 1500
+                },
+                {
+                  "event": 3414,
+                  "type": "eat",
+                  "old": 4514,
+                  "new": 3714,
+                  "delta": -800
+                },
+                {
+                  "event": 3497,
+                  "type": "upkeep",
+                  "old": 3714,
+                  "new": 3114,
+                  "delta": -600
+                },
+                {
+                  "event": 3532,
+                  "type": "work",
+                  "old": 3114,
+                  "new": 4614,
+                  "delta": 1500
+                },
+                {
+                  "event": 3570,
+                  "type": "eat",
+                  "old": 4614,
+                  "new": 3814,
+                  "delta": -800
+                },
+                {
+                  "event": 3678,
+                  "type": "upkeep",
+                  "old": 3814,
+                  "new": 3214,
+                  "delta": -600
+                },
+                {
+                  "event": 3715,
+                  "type": "work",
+                  "old": 3214,
+                  "new": 4714,
+                  "delta": 1500
+                },
+                {
+                  "event": 3750,
+                  "type": "eat",
+                  "old": 4714,
+                  "new": 3914,
+                  "delta": -800
+                },
+                {
+                  "event": 3846,
+                  "type": "upkeep",
+                  "old": 3914,
+                  "new": 3314,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                26,
+                28
+              ],
+              "work_events": [],
+              "recorded_work_income_cents": 0,
+              "recorded_net_cash_delta_cents": -1500,
+              "first_recorded_balance": 4314,
+              "last_recorded_balance": 2814,
+              "money_evidence": [
+                {
+                  "event": 4090,
+                  "type": "eat",
+                  "old": 4314,
+                  "new": 3514,
+                  "delta": -800
+                },
+                {
+                  "event": 4181,
+                  "type": "upkeep",
+                  "old": 3514,
+                  "new": 3814,
+                  "delta": 300
+                },
+                {
+                  "event": 4255,
+                  "type": "eat",
+                  "old": 3814,
+                  "new": 3014,
+                  "delta": -800
+                },
+                {
+                  "event": 4354,
+                  "type": "upkeep",
+                  "old": 3014,
+                  "new": 3314,
+                  "delta": 300
+                },
+                {
+                  "event": 4431,
+                  "type": "eat",
+                  "old": 3314,
+                  "new": 2514,
+                  "delta": -800
+                },
+                {
+                  "event": 4542,
+                  "type": "upkeep",
+                  "old": 2514,
+                  "new": 2814,
+                  "delta": 300
+                }
+              ]
+            }
+          }
+        ],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          1105,
+          10825,
+          "job_search",
+          "kai"
+        ],
+        [
+          1813,
+          16931,
+          "job_search",
+          "kai"
+        ],
+        [
+          1902,
+          18010,
+          "job_search",
+          "tao"
+        ],
+        [
+          2140,
+          19829,
+          "job_search",
+          "kai"
+        ],
+        [
+          2408,
+          22343,
+          "job_search",
+          "tao"
+        ],
+        [
+          2411,
+          22348,
+          "job_search",
+          "ming"
+        ],
+        [
+          2471,
+          22714,
+          "job_search",
+          "kai"
+        ],
+        [
+          2472,
+          22714,
+          "job_offer",
+          "kai"
+        ],
+        [
+          2774,
+          25386,
+          "resign",
+          "kai"
+        ],
+        [
+          2812,
+          25595,
+          "job_search",
+          "tao"
+        ],
+        [
+          2846,
+          25768,
+          "job_search",
+          "ming"
+        ],
+        [
+          2912,
+          26661,
+          "job_search",
+          "jun"
+        ],
+        [
+          3227,
+          29532,
+          "job_search",
+          "tao"
+        ],
+        [
+          3246,
+          29546,
+          "job_search",
+          "jun"
+        ],
+        [
+          3311,
+          29915,
+          "job_search",
+          "ming"
+        ],
+        [
+          3564,
+          32429,
+          "job_search",
+          "jun"
+        ],
+        [
+          3742,
+          33869,
+          "job_search",
+          "ming"
+        ],
+        [
+          3743,
+          33869,
+          "job_offer",
+          "ming"
+        ],
+        [
+          3805,
+          34227,
+          "decline_offer",
+          "ming"
+        ],
+        [
+          3982,
+          35667,
+          "job_search",
+          "jun"
+        ],
+        [
+          3983,
+          35667,
+          "job_offer",
+          "jun"
+        ],
+        [
+          4006,
+          35833,
+          "resign",
+          "jun"
+        ]
+      ],
+      "sha256": "8121a76f77acbb2c4c84837b32a7187c251f0b22259113438ef190bc61d3eeb0"
+    },
+    "same_work_actions": true
+  },
+  {
+    "seed": 4702,
+    "class": "exploration",
+    "base": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          4215,
+          38172,
+          "job_search",
+          "kai"
+        ],
+        [
+          4562,
+          41056,
+          "job_search",
+          "kai"
+        ],
+        [
+          4802,
+          42865,
+          "job_search",
+          "jun"
+        ]
+      ],
+      "sha256": "9219b5316362785d463362f0d83fb415af48e09cfe23baefd71443c785eca828"
+    },
+    "fix": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          4215,
+          38172,
+          "job_search",
+          "kai"
+        ],
+        [
+          4562,
+          41056,
+          "job_search",
+          "kai"
+        ],
+        [
+          4802,
+          42865,
+          "job_search",
+          "jun"
+        ]
+      ],
+      "sha256": "7895fc93c1ac75151bd52c663923d3cfc37a6a763ff0e112dea0f16921cd82fd"
+    },
+    "same_work_actions": true
+  },
+  {
+    "seed": 4801,
+    "class": "frozen_holdout",
+    "base": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [],
+      "sha256": "a372a8a683f593528672b3e5415b2417a15b5a6e5d8b30e897842e8e996bc912"
+    },
+    "fix": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [],
+      "sha256": "c6ec6c5e9818ef2d78e191f1307a9a7f99f2a4b62e5d7a4ac74cb1c9facae92d"
+    },
+    "same_work_actions": true
+  },
+  {
+    "seed": 4802,
+    "class": "frozen_holdout",
+    "base": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [
+          {
+            "worker": "kai",
+            "offer": 3194,
+            "offer_day": 21,
+            "expires_end_day": null,
+            "search_events": [
+              2401,
+              2797,
+              3193
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 3236,
+            "evidence_level": "legacy_sequence_candidate_not_verified",
+            "outcome_day": 21,
+            "decision_memories": [],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                18,
+                20
+              ],
+              "work_events": [
+                2708,
+                2867,
+                3032
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 16555,
+              "last_recorded_balance": 16855,
+              "money_evidence": [
+                {
+                  "event": 2708,
+                  "type": "work",
+                  "old": 16555,
+                  "new": 18055,
+                  "delta": 1500
+                },
+                {
+                  "event": 2740,
+                  "type": "eat",
+                  "old": 18055,
+                  "new": 17255,
+                  "delta": -800
+                },
+                {
+                  "event": 2831,
+                  "type": "upkeep",
+                  "old": 17255,
+                  "new": 16655,
+                  "delta": -600
+                },
+                {
+                  "event": 2867,
+                  "type": "work",
+                  "old": 16655,
+                  "new": 18155,
+                  "delta": 1500
+                },
+                {
+                  "event": 2909,
+                  "type": "eat",
+                  "old": 18155,
+                  "new": 17355,
+                  "delta": -800
+                },
+                {
+                  "event": 2997,
+                  "type": "upkeep",
+                  "old": 17355,
+                  "new": 16755,
+                  "delta": -600
+                },
+                {
+                  "event": 3032,
+                  "type": "work",
+                  "old": 16755,
+                  "new": 18255,
+                  "delta": 1500
+                },
+                {
+                  "event": 3060,
+                  "type": "eat",
+                  "old": 18255,
+                  "new": 17455,
+                  "delta": -800
+                },
+                {
+                  "event": 3147,
+                  "type": "upkeep",
+                  "old": 17455,
+                  "new": 16855,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                22,
+                24
+              ],
+              "work_events": [
+                3354,
+                3538,
+                3701
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 16955,
+              "last_recorded_balance": 17255,
+              "money_evidence": [
+                {
+                  "event": 3354,
+                  "type": "work",
+                  "old": 16955,
+                  "new": 18455,
+                  "delta": 1500
+                },
+                {
+                  "event": 3396,
+                  "type": "eat",
+                  "old": 18455,
+                  "new": 17655,
+                  "delta": -800
+                },
+                {
+                  "event": 3504,
+                  "type": "upkeep",
+                  "old": 17655,
+                  "new": 17055,
+                  "delta": -600
+                },
+                {
+                  "event": 3538,
+                  "type": "work",
+                  "old": 17055,
+                  "new": 18555,
+                  "delta": 1500
+                },
+                {
+                  "event": 3569,
+                  "type": "eat",
+                  "old": 18555,
+                  "new": 17755,
+                  "delta": -800
+                },
+                {
+                  "event": 3671,
+                  "type": "upkeep",
+                  "old": 17755,
+                  "new": 17155,
+                  "delta": -600
+                },
+                {
+                  "event": 3701,
+                  "type": "work",
+                  "old": 17155,
+                  "new": 18655,
+                  "delta": 1500
+                },
+                {
+                  "event": 3741,
+                  "type": "eat",
+                  "old": 18655,
+                  "new": 17855,
+                  "delta": -800
+                },
+                {
+                  "event": 3826,
+                  "type": "upkeep",
+                  "old": 17855,
+                  "new": 17255,
+                  "delta": -600
+                }
+              ]
+            }
+          }
+        ],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          1675,
+          15491,
+          "job_search",
+          "ming"
+        ],
+        [
+          2003,
+          18390,
+          "job_search",
+          "ming"
+        ],
+        [
+          2335,
+          21449,
+          "job_search",
+          "ming"
+        ],
+        [
+          2401,
+          22339,
+          "job_search",
+          "kai"
+        ],
+        [
+          2672,
+          24335,
+          "job_search",
+          "ming"
+        ],
+        [
+          2797,
+          25595,
+          "job_search",
+          "kai"
+        ],
+        [
+          3193,
+          29535,
+          "job_search",
+          "kai"
+        ],
+        [
+          3194,
+          29535,
+          "job_offer",
+          "kai"
+        ],
+        [
+          3236,
+          29718,
+          "decline_offer",
+          "kai"
+        ],
+        [
+          4551,
+          41053,
+          "job_search",
+          "kai"
+        ]
+      ],
+      "sha256": "083ecfb7c10fbc9f962a9d372962485d240d153dfb7ebe588b2f353617834c15"
+    },
+    "fix": {
+      "arcs": {
+        "cutoff": null,
+        "last_complete_day": 30,
+        "episodes": [
+          {
+            "worker": "kai",
+            "offer": 3194,
+            "offer_day": 21,
+            "expires_end_day": 23,
+            "search_events": [
+              2401,
+              2797,
+              3193
+            ],
+            "outcome": "decline_offer",
+            "outcome_event": 3236,
+            "evidence_level": "explicit_offer_link",
+            "outcome_day": 21,
+            "decision_memories": [
+              {
+                "observer": "kai",
+                "belief": "我拒絕了邀請，決定留下",
+                "source": "direct_observation"
+              }
+            ],
+            "employment_changes": [],
+            "before": {
+              "available": true,
+              "days": [
+                18,
+                20
+              ],
+              "work_events": [
+                2708,
+                2867,
+                3032
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 16555,
+              "last_recorded_balance": 16855,
+              "money_evidence": [
+                {
+                  "event": 2708,
+                  "type": "work",
+                  "old": 16555,
+                  "new": 18055,
+                  "delta": 1500
+                },
+                {
+                  "event": 2740,
+                  "type": "eat",
+                  "old": 18055,
+                  "new": 17255,
+                  "delta": -800
+                },
+                {
+                  "event": 2831,
+                  "type": "upkeep",
+                  "old": 17255,
+                  "new": 16655,
+                  "delta": -600
+                },
+                {
+                  "event": 2867,
+                  "type": "work",
+                  "old": 16655,
+                  "new": 18155,
+                  "delta": 1500
+                },
+                {
+                  "event": 2909,
+                  "type": "eat",
+                  "old": 18155,
+                  "new": 17355,
+                  "delta": -800
+                },
+                {
+                  "event": 2997,
+                  "type": "upkeep",
+                  "old": 17355,
+                  "new": 16755,
+                  "delta": -600
+                },
+                {
+                  "event": 3032,
+                  "type": "work",
+                  "old": 16755,
+                  "new": 18255,
+                  "delta": 1500
+                },
+                {
+                  "event": 3060,
+                  "type": "eat",
+                  "old": 18255,
+                  "new": 17455,
+                  "delta": -800
+                },
+                {
+                  "event": 3147,
+                  "type": "upkeep",
+                  "old": 17455,
+                  "new": 16855,
+                  "delta": -600
+                }
+              ]
+            },
+            "after": {
+              "available": true,
+              "days": [
+                22,
+                24
+              ],
+              "work_events": [
+                3354,
+                3538,
+                3701
+              ],
+              "recorded_work_income_cents": 4500,
+              "recorded_net_cash_delta_cents": 300,
+              "first_recorded_balance": 16955,
+              "last_recorded_balance": 17255,
+              "money_evidence": [
+                {
+                  "event": 3354,
+                  "type": "work",
+                  "old": 16955,
+                  "new": 18455,
+                  "delta": 1500
+                },
+                {
+                  "event": 3396,
+                  "type": "eat",
+                  "old": 18455,
+                  "new": 17655,
+                  "delta": -800
+                },
+                {
+                  "event": 3504,
+                  "type": "upkeep",
+                  "old": 17655,
+                  "new": 17055,
+                  "delta": -600
+                },
+                {
+                  "event": 3538,
+                  "type": "work",
+                  "old": 17055,
+                  "new": 18555,
+                  "delta": 1500
+                },
+                {
+                  "event": 3569,
+                  "type": "eat",
+                  "old": 18555,
+                  "new": 17755,
+                  "delta": -800
+                },
+                {
+                  "event": 3671,
+                  "type": "upkeep",
+                  "old": 17755,
+                  "new": 17155,
+                  "delta": -600
+                },
+                {
+                  "event": 3701,
+                  "type": "work",
+                  "old": 17155,
+                  "new": 18655,
+                  "delta": 1500
+                },
+                {
+                  "event": 3741,
+                  "type": "eat",
+                  "old": 18655,
+                  "new": 17855,
+                  "delta": -800
+                },
+                {
+                  "event": 3826,
+                  "type": "upkeep",
+                  "old": 17855,
+                  "new": 17255,
+                  "delta": -600
+                }
+              ]
+            }
+          }
+        ],
+        "interpretation": "Only recorded old work actions and money deltas; no claim about the offer salary or employment elsewhere."
+      },
+      "action_trace": [
+        [
+          1675,
+          15491,
+          "job_search",
+          "ming"
+        ],
+        [
+          2003,
+          18390,
+          "job_search",
+          "ming"
+        ],
+        [
+          2335,
+          21449,
+          "job_search",
+          "ming"
+        ],
+        [
+          2401,
+          22339,
+          "job_search",
+          "kai"
+        ],
+        [
+          2672,
+          24335,
+          "job_search",
+          "ming"
+        ],
+        [
+          2797,
+          25595,
+          "job_search",
+          "kai"
+        ],
+        [
+          3193,
+          29535,
+          "job_search",
+          "kai"
+        ],
+        [
+          3194,
+          29535,
+          "job_offer",
+          "kai"
+        ],
+        [
+          3236,
+          29718,
+          "decline_offer",
+          "kai"
+        ],
+        [
+          4551,
+          41053,
+          "job_search",
+          "kai"
+        ]
+      ],
+      "sha256": "2669b7fae25b211ba3530e1a4742db33ad150e6b9bd268573ae4a0f4aaf004ec"
+    },
+    "same_work_actions": true
+  }
+]

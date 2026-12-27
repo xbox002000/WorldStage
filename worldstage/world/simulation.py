@@ -48,6 +48,7 @@ class Simulation:
             from worldstage.world.mechanics import mechanics_of
             mechanics = mechanics_of(conn)  # the pack recorded in the world itself
         self.mechanics = mechanics or []
+        self.exact_recovery = any(getattr(m, 'exact_recovery', False) for m in self.mechanics)
         from worldstage.agent.animal import AnimalDecider
         from worldstage.world.animals import animal_ids
         self.animals = animal_ids(conn) if self.economy else set()
@@ -190,7 +191,24 @@ class Simulation:
                 self._apply(intent, now, "decision")
             return
         tier = "active" if pid in self.active_ids else "ambient"
-        intent = (self.active if tier == "active" else self.ambient).decide(self.conn, pid, now)
+        decider = self.active if tier == "active" else self.ambient
+        for m in self.mechanics:
+            if hasattr(m, "contest"):
+                turn = m.contest(self.conn, pid, now, decider)
+                if turn is None:
+                    continue
+                event_id, intent = turn
+                if event_id is None:
+                    break  # regular intent (including idle), normal validation and effects
+            else:
+                event_id = m.before_decision(self.conn, pid, now)
+            if event_id is not None:
+                self.stats["mechanic_decisions"] += 1
+                self._now = max(self._now, now)
+                self._after(event_id)
+                return
+        else:
+            intent = decider.decide(self.conn, pid, now)
         self.stats[f"{tier}_decisions"] += 1
         if intent is not None:
             event_id = self._apply(intent, now, "decision")
@@ -206,6 +224,8 @@ class Simulation:
         last, stepped_in = event_id, False
         for turn in range(1, MAX_TURNS + 1):
             row = self.conn.execute("SELECT * FROM events WHERE event_id = ?", (last,)).fetchone()
+            if row["type"]=="accuse" and json.loads(row["truth"]).get("outcome")=="pending":
+                break  # the holder already had a turn, including the option not to reply
             ts = max(self._now, min(now, limit))
             if not stepped_in and heat_of(row) >= 3:
                 stepped_in = True
@@ -221,7 +241,7 @@ class Simulation:
             self.stats["replies"] += 1
             last = answered
 
-    def _apply(self, intent: Intent, now: int, trigger: str) -> int | None:
+    def _apply(self, intent: Intent, now: int, trigger: str, *, reclaim=None) -> int | None:
         try:
             with self.profile.section("apply.validate"):
                 validate(self.conn, intent)
@@ -230,14 +250,37 @@ class Simulation:
             return None
         if intent.action == "move" and "items.ownership" in self.primitives:
             self._maybe_misplace(intent.actor, now)
+        reported = None
+        if intent.action == "accuse" and reclaim is None:
+            for mechanic in self.mechanics:
+                if hasattr(mechanic, "reported"):
+                    reclaim = mechanic.reported(self.conn, intent, now)
+                    if reclaim:
+                        reported = mechanic
+                        break
         with self.profile.section("apply.resolve"):
-            spec = resolve(self.conn, intent, now, trigger)
+            if reclaim and intent.action=="accuse":
+                from worldstage.world.items import resolve_accuse
+                spec = resolve_accuse(self.conn,intent,now,trigger,pending=True)
+            else:
+                spec = resolve(self.conn, intent, now, trigger)
+            if reclaim:
+                from worldstage.world.mechanics.reclaim import annotate
+                spec = annotate(spec,reclaim)
         with self.profile.section("apply.effects"):
             for dom in self.domains:  # what each domain adds to any event (reputation after a public shaming, ...)
                 spec = dom.effects(self.conn, spec, self.primitives)
             if trigger == "decision" and "character.values" in self.primitives:
                 from worldstage.world.values import with_dilemma  # a choice that betrays one held value to serve another
                 spec = with_dilemma(self.conn, intent, spec)
+        if self.exact_recovery and spec.type=="steal" and spec.truth.get("owner_noticed"):
+            # The witness already knows. A second overnight guess would create
+            # a suspect even though the owner personally saw this exact theft.
+            from worldstage.world.items import _missing_flag
+            oid = spec.truth["object"]
+            if self.conn.execute("SELECT 1 FROM objects WHERE id=? AND rightful_owner_id=?",
+                                 (oid,spec.truth["victim"])).fetchone():
+                spec = replace(spec,changes=[*spec.changes,*_missing_flag(self.conn,oid,1.0)])
         if self.trace and intent.trace is not None and trigger == "decision":
             spec = replace(spec, truth={**spec.truth, "influences": intent.trace})
         if self.animals:
@@ -252,6 +295,12 @@ class Simulation:
             self.stats[f"confront_{spec.truth['outcome']}"] += 1
         self._now = max(self._now, now)
         self._after(event_id)
+        if reported:
+            reported.turn(self,dict(**reclaim["case"],request="report"),"reply",event_id,now)
+        if spec.type=="steal" and spec.truth.get("owner_noticed"):
+            for mechanic in self.mechanics:
+                if hasattr(mechanic,"on_theft"):
+                    mechanic.on_theft(self,event_id,now)
         return event_id
 
     def _after(self, event_id: int) -> None:
@@ -260,7 +309,7 @@ class Simulation:
             m.after_event(self.conn, event_id)
         if "goals" in self.primitives:
             from worldstage.world.goals import after_event
-            for spec in after_event(self.conn, event_id):
+            for spec in after_event(self.conn, event_id, exact_recovery=self.exact_recovery):
                 apply_event(self.conn, spec)
                 self.stats["goal_changes"] += 1
         for dom in self.domains:  # what each domain makes of it (a demand at work after the day's work, an offer ...)

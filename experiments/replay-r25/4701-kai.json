@@ -1,0 +1,28 @@
+{
+  "control": {
+    "prefix": {
+      "state": "sha256:59738391d3cf4fc9f4bd19d1e2209261f24cd1504deeb71d8223212da0a93b20",
+      "revision": 2773,
+      "history": "sha256:7745595bb65466b7eff41ede9ea02e9b04f05d2f732e3c643b4806e615f707dc",
+      "actual": "accept_offer",
+      "alternate": "decline_offer"
+    },
+    "end": "sha256:cb4f3e6b442af4a9df5a4b08ca7d22dc5e6f82afc11c035a8abcbae74cf5ffa4"
+  },
+  "alternate": {
+    "prefix": {
+      "state": "sha256:59738391d3cf4fc9f4bd19d1e2209261f24cd1504deeb71d8223212da0a93b20",
+      "revision": 2773,
+      "history": "sha256:7745595bb65466b7eff41ede9ea02e9b04f05d2f732e3c643b4806e615f707dc",
+      "actual": "accept_offer",
+      "alternate": "decline_offer"
+    },
+    "end": "sha256:239c9fecd1e892d423f5124c569ab7a632d9384046cfb86961a9b8380cb5a1f3"
+  },
+  "original": {
+    "event_id": 2774,
+    "time": 25386,
+    "type": "resign",
+    "end": "sha256:cb4f3e6b442af4a9df5a4b08ca7d22dc5e6f82afc11c035a8abcbae74cf5ffa4"
+  }
+}

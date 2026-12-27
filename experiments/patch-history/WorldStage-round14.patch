@@ -1,0 +1,197 @@
+diff --git a/worldstage/narrative/perspective.py b/worldstage/narrative/perspective.py
+new file mode 100644
+index 0000000..30e13be
+--- /dev/null
++++ b/worldstage/narrative/perspective.py
+@@ -0,0 +1,102 @@
++"""Historical, read-only character projection.
++
++Crucially a memory about event E is not E's truth. We expose only the
++observer's recorded belief, acquisition time and source, never E.truth.
++A directed editor may query the omniscient ledger separately but may not put
++it into a character's view. Same-minute ordering is by committed event ID.
++"""
++from __future__ import annotations
++import json
++import sqlite3
++
++SOURCE_LABEL = {
++    "direct_observation":"親歷／親知",
++    "told_by":"聽聞",
++    "inference":"推測",
++    "external_rumor":"傳聞",
++    "spoken_by_self":"自己說過",
++}
++CORE_TYPES = {"backstory","jade_pledged","jade_settled","jade_choice","loss_decision",
++              "steal","take","find","misplace","notice_missing","tell","accuse",
++              "confront","goal_change","give","talk"}
++
++
++def available(conn, observer, end_event=None, item=None):
++    """Projection of memories acquired up to the specified event, inclusive.
++    item filters a thread by visible memory text/claim, not secret facts.
++    For personal decisions, a directly recorded own action can name its item.
++    """
++    person=conn.execute("SELECT name FROM people WHERE id=?",(observer,)).fetchone()
++    if not person:
++        raise ValueError("unknown viewpoint")
++    item_name=None
++    if item:
++        row=conn.execute("SELECT name FROM objects WHERE id=?",(item,)).fetchone()
++        if row is None: raise ValueError("unknown focus object")
++        item_name=row[0]
++    cutoff=conn.execute("SELECT timestamp,event_id FROM events ORDER BY event_id DESC LIMIT 1").fetchone() if end_event is None else conn.execute("SELECT timestamp,event_id FROM events WHERE event_id=?",(end_event,)).fetchone()
++    if cutoff is None: return []
++    at, eid=cutoff
++    query="""SELECT m.memory_id,m.event_id,m.created_at,m.belief,m.source_type,m.confidence,m.source_id,
++       m.claim_id,c.subject,c.act,c.object,c.polarity,e.type,e.timestamp,e.parent_event_id,e.truth,
++       m.about_event_id
++       FROM memories m JOIN events e USING(event_id) LEFT JOIN claims c USING(claim_id)
++       WHERE m.observer_id=? AND m.event_id<=? AND m.created_at<=?
++       ORDER BY m.event_id,m.memory_id"""
++    out=[]; relevant=set()
++    for mid,i,when,belief,source,conf,by,claim_id,subject,act,obj,polarity,typ,ts,parent,raw,about in conn.execute(query,(observer,eid,at)):
++        if typ not in CORE_TYPES: continue
++        # Safe self action representation: only a directly recorded actual
++        # utterance by this observer, not other speakers or hidden verdicts.
++        t=json.loads(raw)
++        direct=source=="direct_observation" and about==i
++        own=direct and t.get("actor")==observer
++        spoken=own and typ=="tell" and isinstance(t.get("text"),str)
++        text=t["text"] if spoken else belief
++        source_out="spoken_by_self" if spoken else source
++        own_focus=own and t.get("object")==item
++        # An explicit self goal whose cause the observer knew is relevant.
++        # Never use a third party's private goal or a hidden parent.
++        own_link=own and typ=="goal_change" and parent in relevant
++        # A speaker/recipient can know a directly experienced deal even if
++        # its memory omits the object label. Require explicit participant
++        # role AND same-event direct memory; no global inference.
++        deal=(direct and typ in ("loss_decision","jade_choice") and t.get("object")==item
++              and observer in (t.get("actor"),t.get("target")))
++        if item and not (obj==item or item_name in text or own_focus or own_link or deal):
++            continue
++        relevant.add(i)
++        if deal and item_name not in text:
++            text=f"{item_name}：{text}"
++        # A tell's own speech is a statement, not certification of truth.
++        # Its generic "told some things" memory isn't a typed object claim.
++        claim=({"subject":subject,"act":act,"object":obj,"polarity":polarity} if claim_id is not None and not spoken else None)
++        out.append({"observer":observer,"event":i,"memory":mid,"time":when,"type":typ,
++                    "source":source_out,"confidence":conf,"belief":text,
++                    "claim":claim,"source_person":by,
++                    # private provenance only, never used as an assertion or
++                    # shown in a character's literary projection
++                    "about_event":about,"own":own})
++    return out
++
++
++def heading(conn, observer):
++    row=conn.execute("SELECT p.name,c.profile FROM people p LEFT JOIN character_profiles c ON c.person_id=p.id WHERE p.id=?",(observer,)).fetchone()
++    if row is None: raise ValueError("unknown viewpoint")
++    p=json.loads(row[1]) if row[1] else {}
++    return {"id":observer,"name":row[0],"want":p.get("core",{}).get("want"),
++            "wound":p.get("core",{}).get("wound"),"source":f"profile:{observer}"}
++
++
++def display(entry, name):
++    # Literal belief wording is preserved. No substitution inside quoted
++    # speech; no objective verdict, hidden owner identity or later outcome.
++    text=entry["belief"]
++    source=SOURCE_LABEL.get(entry["source"],"記憶")
++    return f"第{entry['time']//1440+1}天｜{source}：{text}"
++
++
++def validate(conn, observer, entries, end_event=None, item=None):
++    """Exact membership, including text and source, not just event-number checking."""
++    permitted={e["memory"]:e for e in available(conn,observer,end_event,item)}
++    return [e["memory"] for e in entries if permitted.get(e["memory"])!=e]
+diff --git a/scripts/perspectives.py b/scripts/perspectives.py
+new file mode 100644
+index 0000000..b917970
+--- /dev/null
++++ b/scripts/perspectives.py
+@@ -0,0 +1,26 @@
++"""Historical viewpoint exports; all writers are read-only."""
++import argparse,json,sqlite3
++from pathlib import Path
++from contextlib import closing
++from worldstage.narrative.perspective import available,display,heading,validate
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--db",type=Path,required=True);p.add_argument("--out",type=Path,required=True)
++    p.add_argument("--object");p.add_argument("--pov",action="append",required=True)
++    p.add_argument("--end-event",type=int)
++    a=p.parse_args()
++    a.out.mkdir(parents=True,exist_ok=False)
++    with closing(sqlite3.connect(a.db.resolve().as_uri()+"?mode=ro",uri=True)) as c:
++        views=[]
++        for pid in a.pov:
++            h=heading(c,pid); rows=available(c,pid,a.end_event,a.object)
++            assert not validate(c,pid,rows,a.end_event,a.object)
++            views.append({"character":h,"memories":rows})
++            text=[f"# {h['name']} 視角"]
++            if h["want"]: text.append("人物原有願望："+h["want"])
++            text.extend(display(r,h["name"]) for r in rows)
++            if not rows:text.append("沒有符合這個主題的自身記憶。")
++            (a.out/f"{pid}.md").write_text("\n\n".join(text)+"\n",encoding="utf-8")
++        (a.out/"perspectives.json").write_text(json.dumps(views,ensure_ascii=False,indent=2)+"\n")
++if __name__=="__main__":main()
+diff --git a/tests/test_perspective.py b/tests/test_perspective.py
+new file mode 100644
+index 0000000..929929b
+--- /dev/null
++++ b/tests/test_perspective.py
+@@ -0,0 +1,51 @@
++"""Synthetic information-boundary tests, not narrative-quality examples."""
++import json,sqlite3,unittest
++from worldstage.narrative.perspective import available,validate
++
++class PerspectiveTests(unittest.TestCase):
++    def setUp(self):
++        c=self.c=sqlite3.connect(":memory:");self.addCleanup(c.close)
++        c.executescript("""
++        CREATE TABLE people(id TEXT,name TEXT); INSERT INTO people VALUES('a','甲'),('b','乙'),('c','丙');
++        CREATE TABLE objects(id TEXT,name TEXT); INSERT INTO objects VALUES('x','玉佩'),('y','錢袋');
++        CREATE TABLE events(event_id INTEGER PRIMARY KEY,timestamp INTEGER,type TEXT,parent_event_id INTEGER,truth TEXT);
++        CREATE TABLE claims(claim_id INTEGER,subject TEXT,act TEXT,object TEXT,polarity TEXT);
++        INSERT INTO claims VALUES(1,'a','steal','x','affirm'),(2,'c','steal','x','affirm');
++        CREATE TABLE memories(memory_id INTEGER PRIMARY KEY,event_id INTEGER,created_at INTEGER,belief TEXT,source_type TEXT,confidence REAL,source_id TEXT,claim_id INTEGER,observer_id TEXT,about_event_id INTEGER);
++        """)
++        self.event(1,100,"steal",{"actor":"a","object":"x","secret":"NEVER LEAK"})
++        self.mem(1,1,100,"甲偷了玉佩","direct_observation","a",1,1)
++        self.event(2,100,"tell",{"actor":"a","target":"b","text":"丙偷了玉佩","verdict":"FALSE"},1)
++        self.mem(2,2,100,"甲告訴乙一些事","direct_observation","a",None,2)
++        self.mem(3,2,100,"丙偷了玉佩","told_by","b",2,1,"a")
++        self.event(3,101,"notice_missing",{"actor":"b","object":"x"},1)
++        self.mem(4,3,101,"我猜甲拿走玉佩","inference","b",1,1)
++
++    def event(self,e,t,k,v,p=None):
++        self.c.execute("INSERT INTO events VALUES(?,?,?,?,?)",(e,t,k,p,json.dumps(v)))
++    def mem(self,m,e,t,b,s,p,cl,about,by=None):
++        self.c.execute("INSERT INTO memories VALUES(?,?,?,?,?,?,?,?,?,?)",(m,e,t,b,s,1.0,by,cl,p,about))
++    def test_same_minute_later_event_not_known(self):
++        self.assertEqual(available(self.c,"b",1,"x"),[])
++    def test_wrong_claim_stays_report_not_canon(self):
++        r=available(self.c,"b",2,"x")[0]
++        self.assertEqual(r["belief"],"丙偷了玉佩")
++        self.assertEqual(r["source"],"told_by")
++        self.assertNotIn("FALSE",str(r))
++        self.assertNotIn("甲偷了",str(r))
++        self.assertNotIn("NEVER LEAK",str(r))
++    def test_only_own_actual_utterance(self):
++        a=available(self.c,"a",2,"x")
++        self.assertEqual(a[-1]["source"],"spoken_by_self")
++        self.assertEqual(a[-1]["belief"],"丙偷了玉佩")
++        self.assertEqual(available(self.c,"c",2,"x"),[])
++    def test_validate_detects_content_and_pov_change(self):
++        r=available(self.c,"b",2,"x")[0]
++        self.assertEqual(validate(self.c,"b",[r],2,"x"),[])
++        self.assertTrue(validate(self.c,"a",[r],2,"x"))
++        self.assertTrue(validate(self.c,"b",[{**r,"belief":"甲偷了玉佩"}],2,"x"))
++    def test_inference_is_separate(self):
++        r=available(self.c,"b",3,"x")
++        self.assertEqual([x["source"] for x in r],["told_by","inference"])
++    def test_unrelated_item(self):
++        self.assertEqual(available(self.c,"b",3,"y"),[])

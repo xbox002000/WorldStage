@@ -76,8 +76,14 @@ def _turn(ledger: FactLedger, f: Fact) -> dict | None:
 
 
 def card_for(ledger: FactLedger, fact: Fact, scene_id: str, episode: int, line: str, beat_id: str | None, pov: str,
-             story_people: set[str], first_day_of_episode: int) -> SceneCard | None:
+             story_people: set[str], first_day_of_episode: int, *, evidence: bool = False) -> SceneCard | None:
     turn = _turn(ledger, fact)
+    if evidence and fact.type in ("misplace", "steal", "take"):
+        turn = {"field": "possession", "before": "原處", "after": "遺失" if fact.type == "misplace" else "被拿走"}
+    if evidence and fact.type == "notice_missing":
+        turn = {"field": "discovery", "before": "尚未發現", "after": "察覺失物"}
+    if evidence and fact.truth.get("outcome") == "false":
+        turn = {"field": "outcome", "before": "起疑", "after": "錯怪了人"}
     if turn is None:
         return None                              # nothing turns: not a scene
     names = {"actor": ledger.name(fact.actor), "target": ledger.name(fact.target) if fact.target else "對方"}
@@ -85,10 +91,24 @@ def card_for(ledger: FactLedger, fact: Fact, scene_id: str, episode: int, line: 
     cast = sorted(set(fact.participants) | {fact.actor} - {""})
     gate = KnowledgeGate(ledger)
     known = {p: sorted(f for f in gate.allowed(p, fact.ts) if ledger.facts[f].ts >= (first_day_of_episode - 14) * 1440) for p in cast}
-    story = [f for f in ledger.facts.values() if f.ts <= fact.ts and (set(f.participants) & set(cast)) and f.importance >= 0.5
-             and f.type != "talk" and f.day >= first_day_of_episode - 7]
-    irony = [f.fact_id for f in story if not ledger.knows(pov, f.fact_id, fact.ts)][-3:]
-    recall = [f for f in known.get(pov, []) if ledger.facts[f].day < first_day_of_episode and (set(ledger.facts[f].participants) & story_people)
-              and ledger.facts[f].importance >= 0.5][-2:]
+    # Audience knowledge depends on the final cut. A standalone card has no preceding scenes.
     return SceneCard(scene_id, episode, line, beat_id, fact.fact_id, fact.ts, ledger.names.get(fact.location, fact.location), pov, cast, q,
-                     turn, known, irony, recall)
+                     turn, known)
+
+
+def audience_for(ledger: FactLedger, card: SceneCard, shown: list[SceneCard]) -> None:
+    """Only earlier anchors are guaranteed to have been narrated. A belief or a line's citation is not a reveal."""
+    current = ledger.facts[card.anchor]
+    leads = {current.actor, current.target} - {""}
+    irony, recall = [], []
+    for prior in shown:
+        f = ledger.facts[prior.anchor]
+        if f.ts > card.ts or f.type == "talk" or not leads.intersection((f.actor, f.target)):
+            continue
+        if not ledger.knows(card.pov, f.fact_id, card.ts):
+            irony.append(f.fact_id)
+        elif prior.episode < card.episode and f.fact_id in card.known.get(card.pov, []):
+            # Prefer the same pair, then the same storyline, then the latest scene in screen order.
+            recall.append((leads == {f.actor, f.target} - {""}, prior.line == card.line, f.fact_id))
+    card.irony = irony[-3:]
+    card.recall = [fid for _, _, fid in sorted(recall, key=lambda item: item[:2])[-2:]]

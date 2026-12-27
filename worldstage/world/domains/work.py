@@ -220,14 +220,20 @@ def _validate_offer(conn: sqlite3.Connection, it: Intent, actor: sqlite3.Row) ->
         raise WorldError("no offer to answer")
 
 
+def _active_offer_event(conn,pid):
+    from worldstage.world.domains.work_offer_support import active_offer_event
+    return active_offer_event(conn,pid,_v(conn,"offer",pid,-1.0))
+
 def _resolve_answer(accept: bool):
     def resolve(conn: sqlite3.Connection, it: Intent, now: int, trigger: str) -> EventSpec:
         a = it.actor
         occ = occupation(conn, a)
         w = words(conn, a)
         here = person(conn, a)["location_id"]
+        offer_event = _active_offer_event(conn, a)
         changes = [x for x in (_set(conn, "offer", a, -1.0),) if x]
         claims, memories = [], []
+        witnesses = []
         from worldstage.world.claims import describe_claim, labels
         if accept:
             c = Claim(a, "resign", occ.place)
@@ -241,14 +247,21 @@ def _resolve_answer(accept: bool):
             changes += d.changes(conn)
             names = labels(conn)
             claims.append(ClaimSpec(c))
-            memories += [MemorySpec(p, describe_claim(c, names), 0.9, claim=c) for p in [a] + colleagues(conn, a)]
+            from worldstage.world.domains.work_offer_support import departure_witnesses
+            witnesses=departure_witnesses(conn,here,occ.place,now,a,colleagues(conn,a),noticers)
             text, imp, etype = f"{w['accept']}，{w['quit']}了", 0.9, "resign"
+            memories = [MemorySpec(a,f"我{text}",1.0,claim=c)] + [
+                MemorySpec(p,describe_claim(c,names),0.9,claim=c) for p in witnesses]
         else:
             changes += [x for x in (_add(conn, "satisfaction", a, 0.08), _set(conn, "looked", a, 0.0, 0.0, 1e9)) if x]
             text, imp, etype = f"{w['decline']}，決定留下", 0.6, "decline_offer"
+            memories = [MemorySpec(a, f"我{text}",1.0)]
         return EventSpec(timestamp=now, type=etype, trigger_type=trigger, location_id=here, importance=imp,
-                         truth={"actor": a, "object": occ.place, "text": text, "reason": it.reason, "source": it.source},
-                         participants=[(a, "actor")], changes=changes, memories=memories, claims=claims)
+                         parent_event_id=offer_event,
+                         truth={"actor": a, "object": occ.place, "text": text, "reason": it.reason, "source": it.source,
+                                "offer_event":offer_event},
+                         participants=[(a, "actor")]+[(p,"witness") for p in witnesses],
+                         changes=changes, memories=memories, claims=claims)
     return resolve
 
 
@@ -439,11 +452,15 @@ class Work(Domain):
         if make_rng(world_seed(conn), row["timestamp"], pid, "job_offer").random() >= OFFER_CHANCE:
             return []
         w = words(conn, pid)
-        changes = [x for x in (_set(conn, "offer", pid, float(row["timestamp"] // 1440), -1.0, 1e9),) if x]
+        received = row["timestamp"] // 1440
+        deadline = received + OFFER_DAYS
+        changes = [x for x in (_set(conn, "offer", pid, float(received), -1.0, 1e9),) if x]
         return [EventSpec(timestamp=row["timestamp"], type="job_offer", trigger_type="rule", location_id=row["location_id"],
-                          importance=0.6, parent_event_id=row["event_id"], truth={"actor": pid, "text": w["offer"]},
+                          importance=0.6, parent_event_id=row["event_id"],
+                          truth={"actor": pid, "object":occupation(conn,pid).place, "text": w["offer"],
+                                 "expires_end_day":deadline},
                           participants=[(pid, "actor")], changes=changes,
-                          memories=[MemorySpec(pid, f"我{w['offer']}", 1.0)])]
+                          memories=[MemorySpec(pid, f"我{w['offer']}，第{deadline+1}日夜間到期。", 1.0)])]
 
     def scripted(self, conn: sqlite3.Connection, it: Intent, now: int) -> Intent | None:
         """Kept late: the evening's routine trips wait (going home at night does not)."""
@@ -491,9 +508,13 @@ class Work(Domain):
                 if weighing is not None:
                     w.status(weighing, "abandoned", "拖到邀請過期了", day)
                 ch = _set(conn, "offer", pid, -1.0, -1.0, 1e9)
+                source = _active_offer_event(conn,pid)
+                text = words(conn,pid)["lapse"]
                 out.append(EventSpec(timestamp=now, type="offer_lapsed", trigger_type="rule", importance=0.3,
-                                     truth={"actor": pid, "text": words(conn, pid)["lapse"]}, participants=[(pid, "actor")],
-                                     changes=[ch] if ch else []))
+                                     parent_event_id=source,
+                                     truth={"actor":pid,"object":occ.place,"text":text,"offer_event":source},
+                                     participants=[(pid,"actor")], changes=[ch] if ch else [],
+                                     memories=[MemorySpec(pid,f"我的{text}",1.0)]))
         return w.out + out
 
     def review_goal(self, conn: sqlite3.Connection, goal: sqlite3.Row, day: int) -> tuple[str, str] | None:

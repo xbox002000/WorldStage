@@ -1,0 +1,179 @@
+--- a/worldstage/narrative/perspective.py
++++ b/worldstage/narrative/perspective.py
+@@ -35,7 +35,9 @@
+         if row is None: raise ValueError("unknown focus object")
+         item_name=row[0]
+     cutoff=conn.execute("SELECT timestamp,event_id FROM events ORDER BY event_id DESC LIMIT 1").fetchone() if end_event is None else conn.execute("SELECT timestamp,event_id FROM events WHERE event_id=?",(end_event,)).fetchone()
+-    if cutoff is None: return []
++    if cutoff is None:
++        if end_event is not None: raise ValueError("unknown cutoff event")
++        return []
+     at, eid=cutoff
+     query="""SELECT m.memory_id,m.event_id,m.created_at,m.belief,m.source_type,m.confidence,m.source_id,
+        m.claim_id,c.subject,c.act,c.object,c.polarity,e.type,e.timestamp,e.parent_event_id,e.truth,
+@@ -54,6 +56,11 @@
+         spoken=own and typ=="tell" and isinstance(t.get("text"),str)
+         text=t["text"] if spoken else belief
+         source_out="spoken_by_self" if spoken else source
++        speech_target=None
++        if spoken and t.get("target"):
++            target=conn.execute("SELECT name FROM people WHERE id=?",(t["target"],)).fetchone()
++            if target and target[0] in belief:
++                speech_target=t["target"]
+         own_focus=own and t.get("object")==item
+         # An explicit self goal whose cause the observer knew is relevant.
+         # Never use a third party's private goal or a hidden parent.
+@@ -84,7 +91,7 @@
+                     "claim":claim,"source_person":by,
+                     # private provenance only, never used as an assertion or
+                     # shown in a character's literary projection
+-                    "about_event":about,"own":own})
++                    "about_event":about,"own":own,"speech_target":speech_target})
+     return out
+ 
+ 
+--- a/worldstage/narrative/pov_story.py
++++ b/worldstage/narrative/pov_story.py
+@@ -6,6 +6,8 @@
+ """
+ from __future__ import annotations
+ from collections import defaultdict
++import json
++import re
+ from worldstage.narrative.perspective import available,heading,validate
+ 
+ WEIGHT={"backstory":2,"jade_pledged":1,"jade_settled":5,"jade_choice":4,
+@@ -25,7 +27,25 @@
+     if src=="external_rumor":
+         return f"我聽到傳聞：「{text}。」"
+     if src=="spoken_by_self":
+-        return f"我說：「{text}。」"
++        target=conn.execute("SELECT name FROM people WHERE id=?",(r.get("speech_target"),)).fetchone()
++        return f"我告訴{target[0]}：「{text}。」" if target else f"我說：「{text}。」"
++    # Direct memory of an accusation is proof of hearing the accusation,
++    # NOT proof of the embedded allegation. Render with explicit attribution.
++    if r["type"]=="accuse":
++        m=re.fullmatch(r"(.+?)指控了(.+?)：(.+)",text)
++        if m:
++            accuser,target,allegation=m.groups()
++            if accuser==name:
++                return f"我指控{target}：{allegation}。"
++            if target==name:
++                return f"{accuser}指控我，說{allegation.replace(name,'我')}。"
++            return f"我聽見{accuser}指控{target}：{allegation}。"
++    if r["type"]=="steal" and src=="direct_observation" and not r["own"]:
++        return "我親眼看見："+text+"。"
++    if r["type"]=="loss_decision" and "提出買回的價格，但對方拒絕" in text and r["own"]:
++        return "我提出買回的價格，卻被拒絕了。"
++    if r["type"]=="goal_change" and text.startswith("我的目標：") and text.endswith("（開始）"):
++        return "我立下目標："+text[len("我的目標："):-len("（開始）")]+"。"
+     # First-person conversion only of own names in the actor's actual
+     # memories; the label remains an editorial representation, not quotes.
+     return text.replace(name,"我")+"。" if r["own"] else text+"。"
+@@ -50,9 +70,24 @@
+     keys=list(grouped)
+     # Keep a real beginning and last selected consequence; then select salient
+     # moments by visible type, source diversity and personal action.
+-    ranking=sorted(keys,key=lambda eid:(-(max(WEIGHT.get(r["type"],0) for r in grouped[eid])
+-                 +int(any(r["own"] for r in grouped[eid]))),eid))
++    def score(eid):
++        rows=grouped[eid]
++        # A contradiction in personal knowledge is often more dramatic than
++        # another routine action. Protect the first incoming concrete claim
++        # and the first suspicion against being squeezed out by goals.
++        return (max(WEIGHT.get(r["type"],0) for r in rows)
++                +int(any(r["own"] for r in rows))
++                +3*int(any(r["source"] in ("told_by","inference") and r["claim"]
++                           and r["claim"]["object"]==item for r in rows)))
++    ranking=sorted(keys,key=lambda eid:(-score(eid),eid))
+     chosen={keys[0],keys[-1]}
++    incoming=next((k for k in keys if any(r["source"]=="told_by" and r["claim"] and r["claim"]["object"]==item for r in grouped[k])),None)
++    if incoming is not None and len(chosen)<limit:chosen.add(incoming)
++    # Prefer the first relevant loss and failed negotiation for a former
++    # owner's arc. No silent inference about personal meaning.
++    for typ in ("jade_settled","loss_decision"):
++        k=next((k for k in keys if any(r["type"]==typ for r in grouped[k])),None)
++        if k is not None and len(chosen)<limit:chosen.add(k)
+     for k in ranking:
+         if len(chosen)>=limit:break
+         chosen.add(k)
+@@ -74,9 +109,9 @@
+         # A view switch with only repeated evidence is not a dramatic reveal.
+         s["audience"]={"novel":len(new),"repeated":len(sigs&heard),
+                         "switch":last_pov is not None and last_pov!=s["pov"],
+-                        "flashback":last_time is not None and s["time"]<last_time}
++                        "flashback":last_time is not None and (s["time"],s["event"])<last_time}
+         heard|=sigs
+-        last_time=s["time"];last_pov=s["pov"]
++        last_time=(s["time"],s["event"]);last_pov=s["pov"]
+     return scenes
+ 
+ def explicit(conn,item,sequence,end_event=None):
+@@ -103,7 +138,6 @@
+             # theft observation; prioritize the accused (if present), not a
+             # hardcoded character. No leakage into the accuser's scene.
+             raw=conn.execute("SELECT truth FROM events WHERE event_id=?",(i,)).fetchone()
+-            import json
+             t=json.loads(raw[0])
+             if t.get("object")!=item:continue
+             for other,g2 in by.items():
+@@ -132,6 +166,14 @@
+     for i,rr in sorted(groups.items()):
+         if theft<i<pivot and any(r["source"]=="spoken_by_self" and r["type"]=="tell" for r in rr):
+             seq.append((witness,i));break
++    # Optional third perspective: the former owner's *own* prior recorded
++    # loss or repurchase decision. This is context, not proof of a motive.
++    raw=conn.execute("SELECT truth FROM events WHERE event_id=?",(theft,)).fetchone()
++    actor=json.loads(raw[0]).get("actor")
++    if actor in by and actor not in (accuser,witness):
++        own=by[actor]
++        setup=[i for i,rr in own.items() if i<theft and any(r["own"] and r["type"] in ("jade_settled","loss_decision") for r in rr)]
++        if setup: seq.append((actor,max(setup)))
+     if pivot in groups: seq.append((witness,pivot))
+     # An actual new action/goal, not a fabricated reaction.
+     for i,rr in sorted(groups.items()):
+diff --git a/tests/test_pov_story.py b/tests/test_pov_story.py
+new file mode 100644
+index 0000000..8351a35
+--- /dev/null
++++ b/tests/test_pov_story.py
+@@ -0,0 +1,39 @@
++"""Use synthetic cases and real source-schema membership checks."""
++import unittest,json
++from tests import test_perspective
++from worldstage.narrative.pov_story import personal,explicit,markdown
++
++class PovStoryTests(unittest.TestCase):
++    def setUp(self):
++        # Use the same schema, with the profile table for headings.
++        self.fixture=test_perspective.PerspectiveTests();self.fixture.setUp();self.addCleanup(self.fixture.doCleanups)
++        self.c=self.fixture.c
++        self.c.execute("CREATE TABLE character_profiles(person_id TEXT,profile TEXT)")
++    def test_explicit_unknown_is_rejected(self):
++        with self.assertRaises(ValueError):explicit(self.c,"x",[("b",1)])
++    def test_flashback_and_source_mode(self):
++        scenes=explicit(self.c,"x",[("b",2),("a",1)])
++        self.assertTrue(scenes[1]["audience"]["switch"])
++        self.assertTrue(scenes[1]["audience"]["flashback"])
++        # Equal timestamps, earlier event: flashback is a real chronological
++        # reversal even within the same simulated minute.
++        self.assertIn("丙偷了玉佩",markdown({"scenes":scenes}))
++        self.assertNotIn("甲偷了玉佩",scenes[0]["lines"][0]["text"])
++    def test_personal_keeps_inference_separate(self):
++        st=personal(self.c,"b","x",3,2)
++        text=markdown(st)
++        self.assertIn("我推測",text)
++        self.assertIn("告訴我",text)
++    def test_auto_cut_refuses_possession_discontinuity(self):
++        from worldstage.narrative.pov_story import auto
++        c=self.c
++        c.execute("CREATE TABLE event_deltas(event_id INTEGER,entity_type TEXT,entity_id TEXT,field TEXT,old_value,new_value)")
++        c.execute("INSERT INTO events VALUES(?,?,?,?,?)",(4,102,"accuse",3,json.dumps({"actor":"b","target":"a","object":"x"})))
++        c.execute("INSERT INTO memories VALUES(5,4,102,'乙指控了甲：甲偷了玉佩','direct_observation',1,NULL,NULL,'b',4)")
++        self.assertTrue(auto(c,"x",["a","b"],4)["scenes"])
++        c.execute("INSERT INTO event_deltas VALUES(2,'object','x','owner_person_id','a','b')")
++        self.assertFalse(auto(c,"x",["a","b"],4)["scenes"])
++
++    def test_repeat_not_new_evidence(self):
++        scenes=explicit(self.c,"x",[("a",1),("a",1)])
++        self.assertEqual(scenes[1]["audience"]["novel"],0)

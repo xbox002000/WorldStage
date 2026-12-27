@@ -1,0 +1,148 @@
+--- a/worldstage/world/mechanics/loss_choice.py
++++ b/worldstage/world/mechanics/loss_choice.py
+@@ -93,7 +93,7 @@
+     """Same feasible set, same draw, only item-specific loss salience removed."""
+     s=0 if ablate else c["salience"]
+     pressure=c["pressure"]
+-    scores={"abandon":0.45 + 0.6*pressure - 0.65*s,
++    scores={"abandon":0.45 + 0.6*pressure - 0.45*s,
+             "defer":0.45}
+     if not c["planned"] and c["price"] is None:
+         scores["seek"]=0.35 + 0.8*s - 0.15*pressure
+@@ -102,7 +102,12 @@
+         # violates the same desire for security. No penalty if there is cash.
+         cash_cost=c["down"]/max(c["available"],1)
+         debt_ratio=c["credit"]/max(c["value"],1)
+-        scores["offer"]=0.55+1.4*s-0.6*cash_cost*c["security"]-0.65*debt_ratio*c["security"]
++        # Being free of debt is a competing positive value, not just an
++        # obstacle: notice that a large credit balance makes leaving the
++        # object behind attractive. No preferred outcome is scripted.
++        debt_aversion=0.65*c["security"]+0.35*c["family"]
++        scores["abandon"]+=0.25*debt_ratio*debt_aversion
++        scores["offer"]=0.55+1.0*s-0.6*cash_cost*c["security"]-debt_ratio*debt_aversion
+     weights={k:math.exp(v/0.35) for k,v in scores.items()}
+     total=sum(weights.values()); probs={k:v/total for k,v in weights.items()}
+     x=draw; selected=list(probs)[-1]
+--- a/tests/test_loss_choice.py
++++ b/tests/test_loss_choice.py
+@@ -100,6 +100,14 @@
+         self.assertIsNone(context(c,"ming",NOW+1440))  # voluntary sale is not coerced loss
+         self.assertEqual(audit(c),[])
+ 
++    def test_credit_is_a_competing_cost_not_free_recovery(self):
++        d=self.afford()
++        full={**d,"down":d["price"],"credit":0,"available":d["price"]+2000}
++        credit={**d,"down":0,"credit":d["price"],"available":2000}
++        _,p=choose(full,0.5);_,q=choose(credit,0.5)
++        self.assertGreater(p["offer"],q["offer"])
++        self.assertGreater(q["abandon"],p["abandon"])
++
+     def test_refusal_cooldown_and_materially_improved_offer(self):
+         d=self.afford()
+         with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(False,0.0,0.9)):
+--- a/worldstage/narrative/loss_choices.py
++++ b/worldstage/narrative/loss_choices.py
+@@ -3,6 +3,11 @@
+ import json
+ 
+ 
++def _day(ts):
++    n=ts//1440+1
++    return "零一二三四五六七八九十"[n] if n<=10 else "十"+"一二三四五六七八九"[n-11] if n<20 else str(n)
++
++
+ def edition(conn):
+     people=dict(conn.execute("SELECT id,name FROM people"))
+     objects=dict(conn.execute("SELECT id,name FROM objects"))
+@@ -25,14 +30,16 @@
+         lt=json.loads(event[1]);owner=decisions[0][2]["target"];b=people[owner]
+         contract=decisions[0][2]["context"].get("contract")
+         if lt.get("balance",0)>0 and contract:
+-            add(f"第{event[0]//1440+1}天，餘債抵清，原本屬於他的{item}歸了{b}。",loss,contract)
++            add(f"第{_day(event[0])}天，餘債抵清，原本屬於他的{item}歸了{b}。",loss,contract)
+         else:
+-            add(f"第{event[0]//1440+1}天，{item}的所有權轉給了{b}。",loss)
++            add(f"第{_day(event[0])}天，{item}的所有權轉給了{b}。",loss)
+         mentioned=set()
+         repeated=[]
+         prev_refusal=None
++        prev_offer=None
++        prev_offer_id=None
+         for eid,ts,t in decisions:
+-            c=t["context"];outcome=t["outcome"];day=ts//1440+1
++            c=t["context"];outcome=t["outcome"];day=_day(ts)
+             if outcome=="defer":
+                 continue
+             if outcome=="seek":
+@@ -61,6 +68,10 @@
+                         add(f"第{day}天，{a}提出買回{item}。他要把整筆玉價都記成新債：{credit}。",eid)
+                 else:
+                     add(f"第{day}天，{a}提出用{down}買回{item}。",eid)
++                if prev_offer and down<prev_offer[0] and credit>prev_offer[1]:
++                    add("這一次，現付的錢比上次少；要背的債，卻比上次多。",prev_offer_id,eid)
++                prev_offer=terms
++                prev_offer_id=eid
+                 if outcome=="refused":
+                     add(f"{b}拒絕了。",eid)
+                     prev_refusal=terms
+@@ -73,6 +84,8 @@
+                     raise ValueError("purchase outcome lacks debt settlement")
+                 add(f"{b}答應了。{item}重新屬於{a}。"+(f"但他又欠了{b}一筆債。" if credit else ""),eid)
+                 if credit:
++                    add(f"{item}回來了，債也回來了。",eid)
++                if credit:
+                     later=list(conn.execute("""SELECT e.event_id,d.old_value,d.new_value
+                         FROM event_deltas d JOIN events e USING(event_id)
+                         WHERE d.entity_type='relationship' AND d.entity_id=? AND d.field='debt_cents'
+diff --git a/tests/test_loss_story.py b/tests/test_loss_story.py
+new file mode 100644
+index 0000000..851f771
+--- /dev/null
++++ b/tests/test_loss_story.py
+@@ -0,0 +1,46 @@
++"""Reader guard tests, using artificial events; never count them as samples."""
++import unittest
++from unittest.mock import patch
++from worldstage.contracts.mechanic import MechanicSpec
++from worldstage.narrative.loss_choices import edition
++from worldstage.world.db import connect, init_db
++from worldstage.world.events import Change, EventSpec, apply_event
++from worldstage.world.mechanics.base import record_pack
++from worldstage.world.mechanics.jade import PACK, Jade, DUE
++from worldstage.world.mechanics.loss_choice import LossChoice
++from worldstage.world.seed import build_world
++
++NOW=DUE*1440
++class LossStoryTests(unittest.TestCase):
++    def setUp(self):
++        c=self.c=connect();self.addCleanup(c.close)
++        init_db(c,41);build_world(c,41,"jianghu_drama_v1")
++        record_pack(c,PACK,0)
++        j=Jade(PACK.mechanics[0]);j.on_dawn(c,0);j.on_dawn(c,DUE)
++        here=c.execute("SELECT location_id FROM people WHERE id='ming'").fetchone()[0]
++        cash=c.execute("SELECT money_cents FROM people WHERE id='jun'").fetchone()[0]
++        apply_event(c,EventSpec(NOW,"fixture","rule",changes=[
++            Change("person","jun","location_id",value=here),
++            Change("person","jun","money_cents",delta=2000-cash)]))
++        self.m=LossChoice(MechanicSpec("loss_choice_v1","character"))
++
++    def test_no_decisions_no_story(self):
++        self.assertEqual(edition(self.c),[])
++
++    def test_actual_renewed_debt_names_the_consequence(self):
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(True,1.0,0.0)):
++            eid=self.m.before_decision(self.c,"jun",NOW)
++        out=edition(self.c)[0]["paragraphs"]
++        self.assertIn("15000",str(out));self.assertIn("又欠",str(out))
++        self.assertTrue(any(eid in p["sources"] for p in out))
++
++    def test_refusal_does_not_claim_purchase(self):
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(False,0.0,0.9)):
++            self.m.before_decision(self.c,"jun",NOW)
++        text=str(edition(self.c))
++        self.assertIn("拒絕",text);self.assertNotIn("重新屬於",text)
++
++    def test_abandon_is_not_missing_action(self):
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("abandon",{"abandon":1.0})):
++            self.m.before_decision(self.c,"jun",NOW)
++        text=str(edition(self.c));self.assertIn("不再追求",text);self.assertNotIn("沒有放棄",text)

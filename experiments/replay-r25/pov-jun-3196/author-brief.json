@@ -1,0 +1,843 @@
+{
+  "version": "novel_brief_v1",
+  "scope": "author_only",
+  "anchor": 3196,
+  "through": 3196,
+  "linked_truncated": false,
+  "context_candidates_available": 23,
+  "cast": [
+    {
+      "id": "jun",
+      "name": "阿俊",
+      "background": {
+        "birthplace": "南部小鎮",
+        "education": "專科",
+        "family": "家裡欠債，他每月寄錢回家"
+      },
+      "core": {
+        "false_belief": "有錢才有尊嚴",
+        "fear": "被人看不起他窮",
+        "life_question": "我什麼時候才能不再欠人？",
+        "need": "接受幫助不是丟臉",
+        "want": "還清債，抬得起頭",
+        "wound": "小時候被討債的人堵在家門口"
+      },
+      "social": {
+        "conflict": "sulk",
+        "friends": "講義氣",
+        "intimate": "自卑",
+        "strangers": "防備"
+      },
+      "values": {
+        "fairness": 0.6,
+        "family": 0.8,
+        "security": 0.8,
+        "truth": 0.4
+      },
+      "age": 29,
+      "gender": "male",
+      "costume": "皺皺的襯衫"
+    }
+  ],
+  "events": [
+    {
+      "event": 165,
+      "day": 2,
+      "time": 1994,
+      "type": "overtime",
+      "location": "office",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "ming",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "",
+        "text": "被主管要求加班",
+        "worker": "jun"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.stress.jun",
+          "field": "value",
+          "old": 0.31,
+          "new": 0.43
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.satisfaction.jun",
+          "field": "value",
+          "old": 0.5973,
+          "new": 0.5373
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.overtime.jun",
+          "field": "value",
+          "old": -1.0,
+          "new": 1.0
+        }
+      ]
+    },
+    {
+      "event": 773,
+      "day": 6,
+      "time": 7753,
+      "type": "overtime",
+      "location": "office",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "ming",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "",
+        "text": "被主管要求加班",
+        "worker": "jun"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.stress.jun",
+          "field": "value",
+          "old": 0.43,
+          "new": 0.55
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.satisfaction.jun",
+          "field": "value",
+          "old": 0.516803,
+          "new": 0.456803
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.overtime.jun",
+          "field": "value",
+          "old": 1.0,
+          "new": 5.0
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "calm",
+          "new": "uneasy"
+        }
+      ]
+    },
+    {
+      "event": 1721,
+      "day": 11,
+      "time": 15839,
+      "type": "goal_change",
+      "location": null,
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "",
+        "object": "office",
+        "text": "離開辦公室",
+        "kind": "leave_job",
+        "goal": "jun:1",
+        "from": "empty",
+        "to": "formed",
+        "why": "想走了：壓力0.92，滿意度0.39"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office",
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "goal",
+          "entity": "jun:1",
+          "field": "status",
+          "old": "empty",
+          "new": "active"
+        },
+        {
+          "entity_type": "goal",
+          "entity": "jun:1",
+          "field": "priority",
+          "old": 0.0,
+          "new": 0.86
+        }
+      ]
+    },
+    {
+      "event": 1821,
+      "day": 12,
+      "time": 16941,
+      "type": "job_search",
+      "location": "park",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "dog",
+          "role": "sensed"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "office",
+        "text": "偷偷找別的工作"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office",
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.looked.jun",
+          "field": "value",
+          "old": 0.0,
+          "new": 1.0
+        }
+      ]
+    },
+    {
+      "event": 2147,
+      "day": 14,
+      "time": 19833,
+      "type": "job_search",
+      "location": "park",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "ming",
+          "role": "witness"
+        },
+        {
+          "person": "dog",
+          "role": "sensed"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "office",
+        "text": "偷偷找別的工作"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office",
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.looked.jun",
+          "field": "value",
+          "old": 1.0,
+          "new": 2.0
+        }
+      ]
+    },
+    {
+      "event": 2212,
+      "day": 15,
+      "time": 20714,
+      "type": "praise",
+      "location": "office",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "ming",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "",
+        "text": "被主管當眾誇獎",
+        "worker": "jun"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.satisfaction.jun",
+          "field": "value",
+          "old": 0.31298,
+          "new": 0.43298
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.stress.jun",
+          "field": "value",
+          "old": 0.96,
+          "new": 0.91
+        },
+        {
+          "entity_type": "person",
+          "entity": "jun",
+          "field": "emotion",
+          "old": "uneasy",
+          "new": "happy"
+        }
+      ]
+    },
+    {
+      "event": 2491,
+      "day": 16,
+      "time": 22889,
+      "type": "job_search",
+      "location": "apartment",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "mei",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "office",
+        "text": "偷偷找別的工作"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office",
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.looked.jun",
+          "field": "value",
+          "old": 2.0,
+          "new": 3.0
+        }
+      ]
+    },
+    {
+      "event": 2545,
+      "day": 17,
+      "time": 23777,
+      "type": "job_search",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "jun",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "object": "office",
+        "text": "偷偷找別的工作"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.looked.ming",
+          "field": "value",
+          "old": 2.0,
+          "new": 3.0
+        }
+      ]
+    },
+    {
+      "event": 2546,
+      "day": 17,
+      "time": 23777,
+      "type": "job_offer",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "object": "office",
+        "text": "接到別家的邀請",
+        "expires_end_day": 19
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.offer.ming",
+          "field": "value",
+          "old": -1.0,
+          "new": 16.0
+        }
+      ]
+    },
+    {
+      "event": 2602,
+      "day": 17,
+      "time": 24132,
+      "type": "resign",
+      "location": "park",
+      "participants": [
+        {
+          "person": "ming",
+          "role": "actor"
+        },
+        {
+          "person": "dog",
+          "role": "sensed"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "ming",
+        "object": "office",
+        "text": "接受了邀請，辭職了",
+        "offer_event": 2546
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.offer.ming",
+          "field": "value",
+          "old": 16.0,
+          "new": -1.0
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.employed.ming",
+          "field": "value",
+          "old": 1.0,
+          "new": 0.0
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.stress.ming",
+          "field": "value",
+          "old": 1.0,
+          "new": 0.1
+        }
+      ]
+    },
+    {
+      "event": 2682,
+      "day": 18,
+      "time": 25024,
+      "type": "overtime",
+      "location": "office",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "hao",
+          "role": "witness"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "",
+        "text": "被主管要求加班",
+        "worker": "jun"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.stress.jun",
+          "field": "value",
+          "old": 0.85,
+          "new": 0.97
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.satisfaction.jun",
+          "field": "value",
+          "old": 0.361329,
+          "new": 0.301329
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.overtime.jun",
+          "field": "value",
+          "old": 5.0,
+          "new": 17.0
+        }
+      ]
+    },
+    {
+      "event": 2777,
+      "day": 18,
+      "time": 25592,
+      "type": "job_search",
+      "location": "park",
+      "participants": [
+        {
+          "person": "tao",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "tao",
+        "object": "office",
+        "text": "偷偷找別的工作"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.looked.tao",
+          "field": "value",
+          "old": 0.0,
+          "new": 1.0
+        }
+      ]
+    },
+    {
+      "event": 2854,
+      "day": 19,
+      "time": 26654,
+      "type": "job_search",
+      "location": "cafe",
+      "participants": [
+        {
+          "person": "kai",
+          "role": "actor"
+        },
+        {
+          "person": "lan",
+          "role": "witness"
+        },
+        {
+          "person": "mei",
+          "role": "witness"
+        },
+        {
+          "person": "ning",
+          "role": "witness"
+        },
+        {
+          "person": "yun",
+          "role": "witness"
+        },
+        {
+          "person": "dog",
+          "role": "sensed"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "kai",
+        "object": "office",
+        "text": "偷偷找別的工作"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.looked.kai",
+          "field": "value",
+          "old": 2.0,
+          "new": 3.0
+        }
+      ]
+    },
+    {
+      "event": 3064,
+      "day": 20,
+      "time": 28456,
+      "type": "job_search",
+      "location": "park",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "office",
+        "text": "偷偷找別的工作"
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.looked.jun",
+          "field": "value",
+          "old": 3.0,
+          "new": 4.0
+        }
+      ]
+    },
+    {
+      "event": 3065,
+      "day": 20,
+      "time": 28456,
+      "type": "job_offer",
+      "location": "park",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "office",
+        "text": "接到別家的邀請",
+        "expires_end_day": 22
+      },
+      "role": "recorded_reference",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.offer.jun",
+          "field": "value",
+          "old": -1.0,
+          "new": 19.0
+        }
+      ]
+    },
+    {
+      "event": 3066,
+      "day": 20,
+      "time": 28456,
+      "type": "goal_change",
+      "location": null,
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "target": "",
+        "object": "office",
+        "text": "考慮要不要離開辦公室",
+        "kind": "weigh_offer",
+        "goal": "jun:3",
+        "from": "empty",
+        "to": "transformed",
+        "why": "有一份邀請擺在眼前"
+      },
+      "role": "context_candidate_not_cause",
+      "context_reasons": [
+        "same_object:office",
+        "same_worker_history_candidate"
+      ],
+      "state_deltas": [
+        {
+          "entity_type": "goal",
+          "entity": "jun:3",
+          "field": "status",
+          "old": "empty",
+          "new": "active"
+        },
+        {
+          "entity_type": "goal",
+          "entity": "jun:3",
+          "field": "priority",
+          "old": 0.0,
+          "new": 0.9
+        },
+        {
+          "entity_type": "goal",
+          "entity": "jun:1",
+          "field": "status",
+          "old": "active",
+          "new": "transformed"
+        }
+      ]
+    },
+    {
+      "event": 3196,
+      "day": 21,
+      "time": 29705,
+      "type": "resign",
+      "location": "office",
+      "participants": [
+        {
+          "person": "jun",
+          "role": "actor"
+        },
+        {
+          "person": "kai",
+          "role": "witness"
+        },
+        {
+          "person": "tao",
+          "role": "witness"
+        }
+      ],
+      "truth_author_only": {
+        "actor": "jun",
+        "object": "office",
+        "text": "接受了邀請，辭職了",
+        "offer_event": 3065
+      },
+      "role": "anchor",
+      "context_reasons": [],
+      "state_deltas": [
+        {
+          "entity_type": "var",
+          "entity": "work.offer.jun",
+          "field": "value",
+          "old": 19.0,
+          "new": -1.0
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.employed.jun",
+          "field": "value",
+          "old": 1.0,
+          "new": 0.0
+        },
+        {
+          "entity_type": "var",
+          "entity": "work.stress.jun",
+          "field": "value",
+          "old": 0.91,
+          "new": 0.1
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": 3065,
+      "to": 3196,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 3065,
+      "to": 3196,
+      "field": "offer_event",
+      "relation": "recorded_reference"
+    },
+    {
+      "from": 3064,
+      "to": 3065,
+      "field": "parent_event_id",
+      "relation": "recorded_reference"
+    }
+  ],
+  "warning": "Recorded references are not necessarily causes; context candidates only suggest questions. No invented motives, rules or events are canon. Separate author proposals."
+}

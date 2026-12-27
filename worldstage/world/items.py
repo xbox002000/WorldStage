@@ -210,7 +210,7 @@ def notice_missing(conn: sqlite3.Connection, owner: str, oid: str, now: int) -> 
 
 
 # -- accuse -------------------------------------------------------------------------------------------------------------
-def resolve_accuse(conn: sqlite3.Connection, it: Intent, now: int, trigger: str) -> EventSpec:
+def resolve_accuse(conn: sqlite3.Connection, it: Intent, now: int, trigger: str, *, pending=False) -> EventSpec:
     """Say it to their face. The world decides what comes of it:
 
     caught  it is true and the accuser has strong grounds (saw it, or is quite sure): the item goes back.
@@ -237,17 +237,23 @@ def resolve_accuse(conn: sqlite3.Connection, it: Intent, now: int, trigger: str)
                  for w in watchers]
     oid = claim.object if claim.object in {r[0] for r in conn.execute("SELECT id FROM objects")} else None
 
-    if outcome == "caught":
+    if pending and not true:
+        raise WorldError("unverified incident cannot await restitution")
+    if pending and not strong:
+        # Reported evidence is not a confession or a reason to invent a denial.
+        deltas.add(a, b, "trust", -0.2)
+    elif outcome == "caught":
         deltas.add(a, b, "trust", -0.4)
         deltas.add(a, b, "affection", -0.2)
         for w in watchers:
             deltas.add(w, b, "trust", -0.3)
             memories.append(MemorySpec(w, describe_claim(claim, names), 0.9, claim=claim, about_self=False,
                                        source_type="inference", derived_from_events=[m["event_id"]]))
-        memories.append(MemorySpec(a, describe_claim(claim, names), 1.0, claim=claim, about_self=False,
-                                   source_type="told_by", source_id=b, derived_from_memories=[m["memory_id"]]))
+        if not pending:  # no presupposed confession
+            memories.append(MemorySpec(a, describe_claim(claim, names), 1.0, claim=claim, about_self=False,
+                                       source_type="told_by", source_id=b, derived_from_memories=[m["memory_id"]]))
         changes += _emotion(conn, a, "angry") + _emotion(conn, b, "ashamed")
-        if oid:
+        if oid and not pending:
             obj = item(conn, oid)
             if obj["owner_person_id"] == b and obj["rightful_owner_id"] and obj["rightful_owner_id"] != b:
                 changes += [Change("object", oid, "owner_person_id", value=obj["rightful_owner_id"])]
@@ -279,7 +285,7 @@ def resolve_accuse(conn: sqlite3.Connection, it: Intent, now: int, trigger: str)
         parent_event_id=m["event_id"],
         truth={"actor": a, "target": b, "memory_id": m["memory_id"], "claim_id": m["claim_id"],
                "claim": {"subject": claim.subject, "act": claim.act, "object": claim.object, "polarity": claim.polarity},
-               "verdict": verdict, "outcome": outcome, "object": oid, "text": describe_claim(claim, names),
+               "verdict": verdict, "outcome": "pending" if pending else outcome, "object": oid, "text": describe_claim(claim, names),
                "depends_on": [m["event_id"]], "reason": it.reason, "source": it.source},
         participants=[(a, "actor"), (b, "target")] + [(w, "witness") for w in watchers],
         changes=deltas.changes(conn) + changes, memories=memories, claims=claims,

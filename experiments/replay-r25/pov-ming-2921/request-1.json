@@ -1,0 +1,157 @@
+{
+  "version": "novel_scene_request_v1",
+  "authority": "candidate_only",
+  "pov": {
+    "id": "ming",
+    "name": "阿明",
+    "background": {
+      "birthplace": "台中",
+      "education": "大學",
+      "family": "和父親關係疏遠，父親從不稱讚他"
+    },
+    "core": {
+      "false_belief": "只有贏了才值得被尊重",
+      "fear": "被看不起",
+      "life_question": "我要怎樣才算夠好？",
+      "need": "學會不靠輸贏也能肯定自己",
+      "want": "被人肯定，證明自己",
+      "wound": "父親從不稱讚他"
+    },
+    "social": {
+      "conflict": "bottle_up",
+      "friends": "愛逞強",
+      "intimate": "嘴硬",
+      "strangers": "客氣"
+    },
+    "values": {
+      "ambition": 0.8,
+      "belonging": 0.4,
+      "fairness": 0.7,
+      "truth": 0.6
+    },
+    "age": 31,
+    "gender": "male",
+    "costume": "合身的深色西裝"
+  },
+  "scene_location": "公園",
+  "cutoff": 2921,
+  "memories": [
+    {
+      "memory": 4332,
+      "event": 1882,
+      "day": 13,
+      "belief": "阿俊弄丟了包裹，東西還在apartment",
+      "source": "direct_observation",
+      "confidence": 0.8,
+      "source_person": null,
+      "event_type": "misplace"
+    },
+    {
+      "memory": 4721,
+      "event": 2070,
+      "day": 14,
+      "belief": "阿明親切地對阿俊說話",
+      "source": "direct_observation",
+      "confidence": 1.0,
+      "source_person": null,
+      "event_type": "talk"
+    },
+    {
+      "memory": 4727,
+      "event": 2071,
+      "day": 14,
+      "belief": "阿俊親切地對阿明說話",
+      "source": "direct_observation",
+      "confidence": 0.9,
+      "source_person": null,
+      "event_type": "talk"
+    },
+    {
+      "memory": 5210,
+      "event": 2243,
+      "day": 15,
+      "belief": "阿明親切地對阿俊說話",
+      "source": "direct_observation",
+      "confidence": 1.0,
+      "source_person": null,
+      "event_type": "talk"
+    },
+    {
+      "memory": 5215,
+      "event": 2244,
+      "day": 15,
+      "belief": "阿俊親切地對阿明說話",
+      "source": "direct_observation",
+      "confidence": 0.9,
+      "source_person": null,
+      "event_type": "talk"
+    },
+    {
+      "memory": 5229,
+      "event": 2246,
+      "day": 15,
+      "belief": "阿俊親切地對阿明說話",
+      "source": "direct_observation",
+      "confidence": 0.9,
+      "source_person": null,
+      "event_type": "talk"
+    },
+    {
+      "memory": 6717,
+      "event": 2868,
+      "day": 19,
+      "belief": "小狗弄丟了包裹，東西還在cafe",
+      "source": "direct_observation",
+      "confidence": 0.8,
+      "source_person": null,
+      "event_type": "misplace"
+    },
+    {
+      "memory": 6747,
+      "event": 2893,
+      "day": 19,
+      "belief": "阿明拿走了包裹",
+      "source": "direct_observation",
+      "confidence": 1.0,
+      "source_person": null,
+      "event_type": "take"
+    },
+    {
+      "memory": 6806,
+      "event": 2921,
+      "day": 19,
+      "belief": "阿明歸還了包裹",
+      "source": "direct_observation",
+      "confidence": 1.0,
+      "source_person": null,
+      "event_type": "give"
+    }
+  ],
+  "instructions": [
+    "寫繁體中文小說場景，不寫分鏡、事件清單、心理學解說。限本人物觀點及此刻知情。",
+    "把場景寫成一個具體慾望受阻後的行動／選擇，讓情緒透過可見動作、停頓和對話表達。開頭承接壓力，結尾留下一個具體狀態變化或未完成的選擇。",
+    "可以用靜態人物原設定構思，但不得把它當成已發生的秘密動機；親歷、轉述與推測保持區別。不要以作者的全知視角確認別人的猜測。不要假造新世界事件。",
+    "可改寫已記錄行為的對白及非實質場景描寫；新增原因、承諾、證據、規則、動作後果，必須放 proposals，不插入正文。素材不足就標出 gap，不用憑空造戲。",
+    "按自然段輸出 paragraphs，每段附支持該段的 memory ID（至少一個），並以 profile_fields 標記引用的自身人物背景欄位（例如 core.wound，沒有則空陣列），可標 adaptation=true。輸出 proposals（獨立假設）與 gaps（不足）。"
+  ],
+  "response_schema": {
+    "paragraphs": [
+      {
+        "text": "小說段落",
+        "memory_ids": [
+          1
+        ],
+        "profile_fields": [
+          "core.want"
+        ],
+        "adaptation": true
+      }
+    ],
+    "proposals": [
+      "尚未批准的情節或理由"
+    ],
+    "gaps": [
+      "現有記錄缺少的資訊"
+    ]
+  }
+}

@@ -1,0 +1,156 @@
+--- a/worldstage/world/mechanics/loss_choice.py
++++ b/worldstage/world/mechanics/loss_choice.py
+@@ -53,6 +53,17 @@
+         existing=conn.execute("SELECT debt_cents FROM relationships WHERE actor_id=? AND target_id=?",(actor,owner)).fetchone()
+         feasible=(seller["location_id"]==person["location_id"] and item["owner_person_id"]==owner
+                   and value>0 and existing is not None and existing[0]==0)
++        # A rejected offer is remembered. A materially improved down payment
++        # can reopen negotiation, otherwise allow two days of ordinary life.
++        # The buyer does not inspect the seller's hidden willingness.
++        refused=conn.execute("""SELECT timestamp,truth FROM events WHERE type='loss_decision'
++            AND json_extract(truth,'$.actor')=? AND json_extract(truth,'$.loss')=?
++            AND json_extract(truth,'$.object')=? AND json_extract(truth,'$.outcome')='refused'
++            ORDER BY event_id DESC LIMIT 1""",(actor,loss,obj)).fetchone()
++        if feasible and refused:
++            prior_down=json.loads(refused[1])["context"]["down"]
++            if now-refused[0]<2880 and down<prior_down+max(1000,value//10):
++                feasible=False
+         # A previously stated wish persists. No repetitive monologues when
+         # there is no opportunity; ordinary turns continue until next encounter.
+         planned=bool(last and (last["outcome"] in ("seek","refused") or last["context"].get("planned")))
+--- a/tests/test_loss_choice.py
++++ b/tests/test_loss_choice.py
+@@ -100,6 +100,13 @@
+         self.assertIsNone(context(c,"ming",NOW+1440))  # voluntary sale is not coerced loss
+         self.assertEqual(audit(c),[])
+ 
++    def test_refusal_cooldown_and_materially_improved_offer(self):
++        d=self.afford()
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(False,0.0,0.9)):
++            self.m.before_decision(self.c,"jun",NOW)
++        self.assertIsNone(context(self.c,"jun",NOW+1440))
++        self.assertIsNotNone(context(self.c,"jun",NOW+2880))
++
+     def test_refusal_does_not_transfer_money_or_item(self):
+         d=self.afford()
+         with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(False,0.0,0.9)):
+diff --git a/worldstage/narrative/loss_choices.py b/worldstage/narrative/loss_choices.py
+new file mode 100644
+index 0000000..7057def
+--- /dev/null
++++ b/worldstage/narrative/loss_choices.py
+@@ -0,0 +1,93 @@
++"""A sourced reading of the loss-decision experiment; never an invented motive."""
++from __future__ import annotations
++import json
++
++
++def edition(conn):
++    people=dict(conn.execute("SELECT id,name FROM people"))
++    objects=dict(conn.execute("SELECT id,name FROM objects"))
++    profiles={pid:json.loads(raw) for pid,raw in conn.execute("SELECT person_id,profile FROM character_profiles")}
++    episodes=[]
++    groups={}
++    for eid,ts,raw in conn.execute("SELECT event_id,timestamp,truth FROM events WHERE type='loss_decision' ORDER BY event_id"):
++        t=json.loads(raw);groups.setdefault((t["actor"],t["object"],t["loss"]),[]).append((eid,ts,t))
++    for (actor,obj,loss), decisions in groups.items():
++        a=people[actor];item=objects[obj]
++        out=[]
++        def add(text,*refs):
++            out.append({"text":text,"sources":list(refs)})
++        core=profiles.get(actor,{}).get("core",{})
++        if core.get("want"):
++            add(f"{a}原本想要的，是{core['want']}。",f"profile:{actor}")
++        event=conn.execute("SELECT timestamp,truth FROM events WHERE event_id=?",(loss,)).fetchone()
++        if not event:
++            continue
++        lt=json.loads(event[1]);owner=decisions[0][2]["target"];b=people[owner]
++        contract=decisions[0][2]["context"].get("contract")
++        if lt.get("balance",0)>0 and contract:
++            add(f"第{event[0]//1440+1}天，餘債抵清，原本屬於他的{item}歸了{b}。",loss,contract)
++        else:
++            add(f"第{event[0]//1440+1}天，{item}的所有權轉給了{b}。",loss)
++        mentioned=set()
++        repeated=[]
++        prev_refusal=None
++        for eid,ts,t in decisions:
++            c=t["context"];outcome=t["outcome"];day=ts//1440+1
++            if outcome=="defer":
++                continue
++            if outcome=="seek":
++                if outcome not in mentioned:
++                    add(f"{a}沒打算就此放手。他想攢錢買回{item}。",eid)
++                mentioned.add(outcome);continue
++            if outcome=="abandon":
++                if repeated:
++                    add(f"又有{len(repeated)}次相同條件的請求遭到拒絕。",*repeated)
++                    repeated=[]
++                add(f"第{day}天，{a}決定不再追求這枚{item}。",eid)
++                continue
++            if outcome in ("bought","refused"):
++                down=c.get("down",c.get("price",0));credit=c.get("credit",0)
++                terms=(down,credit)
++                if outcome=="refused" and prev_refusal==terms:
++                    repeated.append(eid)
++                    continue
++                if repeated:
++                    add(f"又有{len(repeated)}次相同條件的請求遭到拒絕。",*repeated)
++                    repeated=[]
++                if credit:
++                    if down:
++                        add(f"第{day}天，{a}開價：先付{down}，再欠{credit}。要拿回{item}，便得重新負債。",eid)
++                    else:
++                        add(f"第{day}天，{a}提出買回{item}。他要把整筆玉價都記成新債：{credit}。",eid)
++                else:
++                    add(f"第{day}天，{a}提出用{down}買回{item}。",eid)
++                if outcome=="refused":
++                    add(f"{b}拒絕了。",eid)
++                    prev_refusal=terms
++                    continue
++                # Verify actual settlement; no credit outcome inferred from intention.
++                deltas=conn.execute("SELECT entity_type,entity_id,field,old_value,new_value FROM event_deltas WHERE event_id=?",(eid,)).fetchall()
++                if ("object",obj,"rightful_owner_id",owner,actor) not in [tuple(d) for d in deltas]:
++                    raise ValueError("purchase outcome lacks ownership settlement")
++                if credit and ("relationship",f"{actor}:{owner}","debt_cents",0,credit) not in [tuple(d) for d in deltas]:
++                    raise ValueError("purchase outcome lacks debt settlement")
++                add(f"{b}答應了。{item}重新屬於{a}。"+(f"但他又欠了{b}一筆債。" if credit else ""),eid)
++                if credit:
++                    later=list(conn.execute("""SELECT e.event_id,d.old_value,d.new_value
++                        FROM event_deltas d JOIN events e USING(event_id)
++                        WHERE d.entity_type='relationship' AND d.entity_id=? AND d.field='debt_cents'
++                        AND e.event_id>? AND e.type='repay'
++                        AND NOT EXISTS (SELECT 1 FROM event_deltas x
++                            WHERE x.entity_type='relationship' AND x.entity_id=d.entity_id AND x.field='debt_cents'
++                            AND x.event_id>? AND x.event_id<d.event_id AND x.new_value>x.old_value)
++                        ORDER BY e.event_id""",(f"{actor}:{owner}",eid,eid)))
++                    if later:
++                        add(f"後來，他又開始還錢。最後一筆還款之後，尚欠{later[-1][2]}。",*(r[0] for r in later))
++                    else:
++                        add("到這段世界紀錄結束，尚未見到這筆新債的還款。",eid)
++        if repeated:
++            add(f"又有{len(repeated)}次相同條件的請求遭到拒絕。",*repeated)
++        if all(t["outcome"]=="defer" for _,_,t in decisions):
++            add("此後他暫緩決定，沒有提出買回，也沒有放棄。",*(d[0] for d in decisions))
++        episodes.append({"actor":actor,"object":obj,"loss":loss,"paragraphs":out})
++    return episodes
+diff --git a/scripts/loss_story.py b/scripts/loss_story.py
+new file mode 100644
+index 0000000..3385f51
+--- /dev/null
++++ b/scripts/loss_story.py
+@@ -0,0 +1,15 @@
++"""Generate a readable and source-linked version of recorded loss choices."""
++import argparse,json,sqlite3
++from pathlib import Path
++from contextlib import closing
++from worldstage.narrative.loss_choices import edition
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--db",type=Path,required=True);p.add_argument("--out",type=Path,required=True)
++    a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False)
++    with closing(sqlite3.connect(a.db.resolve().as_uri()+"?mode=ro",uri=True)) as c:
++        stories=edition(c)
++    (a.out/"story.json").write_text(json.dumps(stories,ensure_ascii=False,indent=2)+"\n")
++    (a.out/"story.md").write_text("\n\n---\n\n".join("\n\n".join(p["text"] for p in s["paragraphs"]) for s in stories)+"\n" if stories
++                                 else "未出現可讀的已知失物決策。\n",encoding="utf-8")
++if __name__=="__main__":main()

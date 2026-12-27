@@ -1,0 +1,183 @@
+--- a/worldstage/world/mechanics/loss_choice.py
++++ b/worldstage/world/mechanics/loss_choice.py
+@@ -23,6 +23,7 @@
+       JOIN objects o ON o.id=d.entity_id
+       WHERE d.entity_type='object' AND d.field='rightful_owner_id'
+         AND d.old_value=? AND d.new_value IS NOT NULL AND d.new_value<>d.old_value
++        AND e.type='jade_settled'
+         AND e.timestamp<=? AND m.created_at<=? AND m.confidence>=0.8
+         AND o.rightful_owner_id=d.new_value AND o.status='normal'
+         AND NOT EXISTS (SELECT 1 FROM event_deltas x WHERE x.entity_type='object'
+@@ -35,22 +36,28 @@
+              AND json_extract(truth,'$.actor')=? AND json_extract(truth,'$.loss')=?
+              AND json_extract(truth,'$.object')=? ORDER BY event_id DESC LIMIT 1""",
+              (actor,loss,obj)).fetchone()
+-        if prior:
+-            p = json.loads(prior[1])
+-            if p["outcome"] in ("abandon","bought") or now-prior[0]<1440:
+-                continue
++        last = json.loads(prior[1]) if prior else None
++        if last and (last["outcome"] in ("abandon","bought") or now-prior[0]<1440):
++            continue
+         person=conn.execute("SELECT * FROM people WHERE id=?",(actor,)).fetchone()
+         seller=conn.execute("SELECT * FROM people WHERE id=?",(owner,)).fetchone()
+         item=conn.execute("SELECT * FROM objects WHERE id=?",(obj,)).fetchone()
+         if not person or not seller or person["status"]=="inactive" or seller["status"]=="inactive":
+             continue
+-        # Genuine feasible alternative: a price can be offered only when the
+-        # known new owner is present, has the object and cash can actually move.
++        # A real alternative even for a poor debtor: offer full-price
++        # repurchase with a cash down payment and a new debt. Seller may refuse.
+         value=item["value_cents"]
+         reserve=2000
+-        price=min(value,max(0,person["money_cents"]-reserve))
++        down=min(value,max(0,person["money_cents"]-reserve))
++        credit=value-down
++        existing=conn.execute("SELECT debt_cents FROM relationships WHERE actor_id=? AND target_id=?",(actor,owner)).fetchone()
+         feasible=(seller["location_id"]==person["location_id"] and item["owner_person_id"]==owner
+-                  and value>0 and price>=max(1,(value+1)//2))
++                  and value>0 and existing is not None and existing[0]==0)
++        # A previously stated wish persists. No repetitive monologues when
++        # there is no opportunity; ordinary turns continue until next encounter.
++        planned=bool(last and (last["outcome"] in ("seek","refused") or last["context"].get("planned")))
++        if planned and not feasible:
++            continue
+         p=profile(conn,actor)
+         values=p.values if p else {}
+         # A recorded pledge repayment made the lost item part of a debt
+@@ -63,10 +70,11 @@
+             (contract,actor,now)).fetchone())
+         salience=0.2 + 0.45*values.get("security",0.5) + (0.25*values.get("family",0.5) if remembered else 0.0)
+         return dict(loss=loss,object=obj,owner=owner,memory=mem,contract=contract if remembered else None,
+-                    price=price if feasible else None,value=value,available=person["money_cents"],
++                    price=value if feasible else None,down=down if feasible else None,credit=credit if feasible else None,
++                    value=value,available=person["money_cents"],
+                     reserve=reserve,security=values.get("security",0.5),family=values.get("family",0.5),
+                     salience=round(salience,4),pressure=need(conn,actor),
+-                    planned=bool(prior and json.loads(prior[1])["outcome"] in ("seek","refused")))
++                    planned=planned)
+     return None
+ 
+ 
+@@ -74,12 +82,16 @@
+     """Same feasible set, same draw, only item-specific loss salience removed."""
+     s=0 if ablate else c["salience"]
+     pressure=c["pressure"]
+-    scores={"abandon":0.45 + 0.6*pressure - 0.6*s,
+-            "defer":0.65,
+-            "seek":0.35 + 0.8*s - 0.15*pressure}
++    scores={"abandon":0.45 + 0.6*pressure - 0.65*s,
++            "defer":0.45}
++    if not c["planned"] and c["price"] is None:
++        scores["seek"]=0.35 + 0.8*s - 0.15*pressure
+     if c["price"] is not None:
+-        cost=c["price"]/max(c["available"],1)
+-        scores["offer"]=0.5+1.2*s-0.7*cost*c["security"]
++        # Security cuts both ways: previous loss matters, but renewed debt
++        # violates the same desire for security. No penalty if there is cash.
++        cash_cost=c["down"]/max(c["available"],1)
++        debt_ratio=c["credit"]/max(c["value"],1)
++        scores["offer"]=0.55+1.4*s-0.6*cash_cost*c["security"]-0.65*debt_ratio*c["security"]
+     weights={k:math.exp(v/0.35) for k,v in scores.items()}
+     total=sum(weights.values()); probs={k:v/total for k,v in weights.items()}
+     x=draw; selected=list(probs)[-1]
+@@ -97,8 +109,10 @@
+     t=trust[0] if trust else 0
+     seller=profile(conn,owner)
+     v=seller.values if seller else {}
+-    accept=0.4 + 0.8*need(conn,owner) + 0.4*t + 0.6*(price/max(c["value"],1))
+-    keep=0.7 + 0.5*v.get("security",0.5)
++    down_ratio=c["down"]/max(c["value"],1)
++    credit_ratio=c["credit"]/max(c["value"],1)
++    accept=0.5+0.55*need(conn,owner)+0.85*t+0.8*down_ratio-0.55*credit_ratio
++    keep=0.6+0.35*v.get("security",0.5)
+     p=1/(1+math.exp((keep-accept)/0.35))
+     draw=rng(world_seed(conn),now,owner,"loss_sale:"+c["object"]).random()
+     return draw<p,round(p,6),round(draw,6)
+@@ -120,14 +134,17 @@
+             consent={"accepted":accepted,"probability":p,"draw":u,"actor":owner}
+             if accepted:
+                 outcome="bought"
+-                changes=[Change("person",actor,"money_cents",delta=-c["price"]),
+-                         Change("person",owner,"money_cents",delta=c["price"]),
+-                         Change("object",obj,"owner_person_id",value=actor),
++                changes=[Change("object",obj,"owner_person_id",value=actor),
+                          Change("object",obj,"rightful_owner_id",value=actor)]
++                if c["down"]:
++                    changes += [Change("person",actor,"money_cents",delta=-c["down"]),
++                                Change("person",owner,"money_cents",delta=c["down"])]
++                if c["credit"]:
++                    changes.append(Change("relationship",f"{actor}:{owner}","debt_cents",delta=c["credit"]))
+             else:
+                 outcome="refused"
+         text={"seek":"想攢錢買回失去的物品","abandon":"決定不再追求這件物品",
+-              "defer":"暫時不作決定","bought":"雙方同意買回，銀錢與所有權同時交割",
++              "defer":"暫時不作決定","bought":"雙方同意買回，所有權與現金、欠款同時交割",
+               "refused":"提出買回的價格，但對方拒絕"}[outcome]
+         truth={"actor":actor,"target":owner,"object":obj,"loss":c["loss"],"memory":c["memory"],
+                "context":c,"selected":selected,"outcome":outcome,"alternatives":probs,
+--- a/tests/test_loss_choice.py
++++ b/tests/test_loss_choice.py
+@@ -35,11 +35,17 @@
+         d=self.settle()
+         self.assertIsNotNone(d["memory"]);self.assertIsNotNone(d["contract"])
+         _,p=choose(d,0.5);_,q=choose(d,0.5,True)
+-        self.assertEqual(p.keys(),q.keys());self.assertGreater(p["seek"],q["seek"])
++        self.assertEqual(p.keys(),q.keys());self.assertGreater(p["offer" if "offer" in p else "seek"],q["offer" if "offer" in q else "seek"])
+         self.assertGreater(q["abandon"],p["abandon"])
+ 
++    def separate(self):
++        c=self.c
++        here=c.execute("SELECT location_id FROM people WHERE id='ming'").fetchone()[0]
++        other=c.execute("SELECT id FROM locations WHERE id<>? LIMIT 1",(here,)).fetchone()[0]
++        apply_event(c,EventSpec(NOW,"fixture","rule",changes=[Change("person","jun","location_id",value=other)]))
++
+     def test_no_offer_without_present_owner(self):
+-        d=self.settle()
++        self.settle();self.separate();d=context(self.c,"jun",NOW)
+         self.assertIsNone(d["price"])
+         self.assertNotIn("offer",choose(d,0.5)[1])
+ 
+@@ -51,11 +57,12 @@
+         self.assertEqual(audit(self.c),[])
+ 
+     def test_same_day_not_repeated(self):
+-        self.settle()
++        self.settle();self.separate()
+         with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("seek",{"seek":1.0})):
+             self.m.before_decision(self.c,"jun",NOW)
+         self.assertIsNone(context(self.c,"jun",NOW+20))
+-        self.assertTrue(context(self.c,"jun",NOW+1440)["planned"])
++        # A declared desire is not repeated when the owner is absent.
++        self.assertIsNone(context(self.c,"jun",NOW+1440))
+ 
+     def afford(self):
+         self.settle()
+@@ -74,11 +81,25 @@
+         with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(True,1.0,0.0)):
+             self.m.before_decision(self.c,"jun",NOW)
+         after=balances()
+-        self.assertEqual(before["jun"]-after["jun"],d["price"])
+-        self.assertEqual(after["ming"]-before["ming"],d["price"])
++        self.assertEqual(before["jun"]-after["jun"],d["down"])
++        self.assertEqual(after["ming"]-before["ming"],d["down"])
+         self.assertEqual(self.c.execute("SELECT owner_person_id,rightful_owner_id FROM objects WHERE id='watch_jun'").fetchone()[:],("jun","jun"))
+         self.assertEqual(audit(self.c),[])
+ 
++    def test_credit_purchase_has_real_debt_and_no_reverse_loss(self):
++        self.settle()
++        c=self.c
++        here=c.execute("SELECT location_id FROM people WHERE id='ming'").fetchone()[0]
++        cash=c.execute("SELECT money_cents FROM people WHERE id='jun'").fetchone()[0]
++        apply_event(c,EventSpec(NOW,"fixture","rule",changes=[
++          Change("person","jun","location_id",value=here),Change("person","jun","money_cents",delta=2000-cash)]))
++        d=context(c,"jun",NOW);self.assertEqual(d["credit"],d["value"])
++        with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(True,1.0,0.0)):
++            self.m.before_decision(c,"jun",NOW)
++        self.assertEqual(c.execute("SELECT debt_cents FROM relationships WHERE actor_id='jun' AND target_id='ming'").fetchone()[0],d["value"])
++        self.assertIsNone(context(c,"ming",NOW+1440))  # voluntary sale is not coerced loss
++        self.assertEqual(audit(c),[])
++
+     def test_refusal_does_not_transfer_money_or_item(self):
+         d=self.afford()
+         with patch("worldstage.world.mechanics.loss_choice.choose",return_value=("offer",{"offer":1.0})),patch("worldstage.world.mechanics.loss_choice._sale",return_value=(False,0.0,0.9)):

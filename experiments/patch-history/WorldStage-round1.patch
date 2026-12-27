@@ -1,0 +1,449 @@
+diff --git a/tests/test_plot_engine.py b/tests/test_plot_engine.py
+index 9df3f37..99673c0 100644
+--- a/tests/test_plot_engine.py
++++ b/tests/test_plot_engine.py
+@@ -7,10 +7,11 @@ import sqlite3
+ import tempfile
+ import unittest
+ from pathlib import Path
++from unittest.mock import Mock
+ 
+ from worldstage.agent.volition import VolitionDecider
+ from worldstage.narrative import plot_continuity as PC
+-from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter
++from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, prompt_for
+ from worldstage.narrative.ledger import FactLedger, KnowledgeGate
+ from worldstage.producer.director import Director
+ from worldstage.producer.plot import episodes, write_all
+@@ -128,6 +129,95 @@ class PlotEngine(unittest.TestCase):
+         w3.write(L, card, self.gate)
+         self.assertIn("不在場", w3.rejected[0]["why"][0])
+ 
++    def test_a_shared_request_cannot_see_a_private_fact_even_on_retry(self):
++        L = self.ledger
++        card = copy.deepcopy(self.eps[-1]["scenes"][-1])
++        other = next(p for p in card.cast if p != card.pov)
++        private = next(fid for fid in card.known[card.pov] if not L.knows(other, fid, card.ts))
++        card.recall = [private]
++        self.assertNotIn(f"[{private}]", prompt_for(L, card))
++        secret = next(f for f in L.facts.values() if f.ts < card.ts and not L.knows(card.pov, f.fact_id, card.ts)
++                      and f.summary not in prompt_for(L, card))
++        client = Mock()
++        client.generate_json.return_value = {"lines": [{"speaker": card.pov, "kind": "say", "text": "你早就知道。", "uses": [secret.fact_id]}]}
++        w = LLMWriter(client)
++        w.write(L, card, self.gate)
++        self.assertEqual(client.generate_json.call_count, 2)
++        for call in client.generate_json.call_args_list:
++            self.assertNotIn(secret.summary, call.args[0])
++        # A real but private memory is still outside this shared request.
++        client.generate_json.return_value["lines"][0]["uses"] = [private]
++        w.write(L, card, self.gate)
++        self.assertEqual(w.fallbacks, [card.scene_id] * 2)
++
++    def test_malformed_or_missing_sources_retry_without_coercion(self):
++        card = self.eps[0]["scenes"][0]
++        base = {"speaker": card.pov, "text": "早有人私下告訴我了。", "kind": "say"}
++        good = dict(base, text="坐一下吧。", uses=[card.anchor])
++        for row in [None, base, *(dict(base, uses=u) for u in ([], None, [True], [str(card.anchor)], [card.anchor + 0.1]))]:
++            with self.subTest(row=row):
++                client = Mock()
++                client.generate_json.side_effect = [{"lines": [row]}, {"lines": [good]}]
++                w = LLMWriter(client)
++                self.assertEqual(w.write(self.ledger, card, self.gate)[1:], [good])
++                self.assertEqual(len(w.rejected), 1)
++                self.assertFalse(w.fallbacks)
++
++    def test_an_anchor_cannot_license_an_unrelated_named_confession(self):
++        # Seed 701: Mei talks with Ning, unaware of his confession to Lan.
++        L = self.ledger
++        c = next(c for c in self.eps[2]["scenes"] if c.pov == "mei" and L.facts[c.anchor].type == "talk")
++        confession = next(f for f in L.facts.values() if f.type == "confession" and f.actor == "ning" and f.target == "lan" and f.ts < c.ts)
++        self.assertFalse(L.knows(c.pov, confession.fact_id, c.ts))
++        text = f"你向{L.name(confession.target)}吐露心意，卻吃了閉門羹。"
++        self.assertIn("K8", {v.code for v in self.gate.check_line(c.pov, text, [c.anchor], c.ts)})
++        self.assertIn("K7", {v.code for v in self.gate.check_line(c.pov, "她拒絕了你。", [], c.ts)})
++        self.assertFalse(self.gate.check_line(confession.actor, text, [confession.fact_id], confession.ts))
++
++    def test_audience_knowledge_follows_the_cut_and_not_the_world_clock(self):
++        seen = set()
++        for ep in self.eps:
++            earlier = seen.copy()
++            for c in ep["scenes"]:
++                self.assertLessEqual(set(c.recall), earlier)
++                self.assertLessEqual(set(c.irony), seen)
++                self.assertTrue(all(self.ledger.knows(c.pov, x, c.ts) for x in c.recall))
++                self.assertFalse(any(self.ledger.knows(c.pov, x, c.ts) for x in c.irony))
++                for line in c.lines:
++                    if line["kind"] == "inner":
++                        self.assertLessEqual(set(line["uses"]), earlier | {c.anchor})
++                seen.add(c.anchor)
++        self.assertTrue(any(c.irony for c in self.eps[-1]["scenes"]))
++        self.assertTrue(any(c.recall for c in self.eps[-1]["scenes"]))
++
++    def test_unshown_memories_are_not_callbacks_and_bad_metadata_is_reported(self):
++        eps = copy.deepcopy(self.eps[:2])
++        c = eps[1]["scenes"][0]
++        shown = {x.anchor for x in eps[0]["scenes"]}
++        hidden = next(fid for fid in c.known[c.pov] if self.ledger.facts[fid].day < EPISODE_DAYS and fid not in shown)
++        c.recall = [hidden]
++        c.irony = [c.anchor]
++        for scene in eps[1]["scenes"]:
++            scene.lines = []
++        c.lines = [{"speaker": c.pov, "text": "我還記得。", "uses": [hidden], "kind": "inner"}]
++        issues = PC.check(self.ledger, eps, {}, EPISODE_DAYS)
++        self.assertEqual(sum(i.code == "X3" for i in issues), 2)
++        self.assertTrue(any(i.code == "X1" for i in issues))
++        # The same episode cannot supply its own callback.
++        eps[1]["scenes"][-1].recall = [c.anchor]
++        self.assertTrue(any(i.code == "X3" and i.where == eps[1]["scenes"][-1].scene_id
++                            for i in PC.check(self.ledger, eps, {}, EPISODE_DAYS)))
++
++    def test_removing_narration_removes_the_reveal_and_a_missing_source_is_an_issue(self):
++        eps = copy.deepcopy(self.eps)
++        for scene in eps[0]["scenes"]:
++            scene.lines = [x for x in scene.lines if x["speaker"] != NARRATOR]
++        eps[0]["scenes"][0].lines.append({"speaker": eps[0]["scenes"][0].pov, "text": "我聽過。", "kind": "say"})
++        issues = PC.check(self.ledger, eps, {}, EPISODE_DAYS)
++        self.assertIn("K7", {i.code for i in issues})
++        self.assertIn("X3", {i.code for i in issues})
++        self.assertIn(("X1", "E2"), {(i.code, i.where) for i in issues})
++
+     # -- the main line -------------------------------------------------------------------------------------------------
+     def test_every_beat_maps_to_a_real_event_of_its_episode(self):
+         for bid, b in self.spine.bindings.items():
+diff --git a/worldstage/narrative/dialogue.py b/worldstage/narrative/dialogue.py
+index f11084b..23732b9 100644
+--- a/worldstage/narrative/dialogue.py
++++ b/worldstage/narrative/dialogue.py
+@@ -1,13 +1,13 @@
+ """Dialogue for scene cards: written by a language model, from what each speaker knows, and checked before it is kept.
+ 
+ On the plot engine's path this replaces the fixed line bank of narrative/lines.py: the model gets the scene card (POV,
+-question, turn) and, for each person, only the facts the knowledge gate allows them at the scene's time; it answers with lines
++question, turn) and only events shared firsthand by all eligible speakers. It answers with lines
+ that name the facts they stand on. Every line goes through `KnowledgeGate.check_line` before the scene is accepted. A scene whose
+ lines fail is asked again once with the reasons; if it still fails it is written by the offline writer instead, and the
+ failure is kept in the scene's record.
+ 
+ `OfflineWriter` is deterministic and needs no network (tests, `--dry`): the anchor's own spoken line (lines.py's phrasing, the
+-world's words), the other one's answer, and the POV's thought on the latest fact they know of the story, in their own belief.
++world's words), the other one's answer, and the POV's thought on a previously shown event, in their own belief.
+ """
+ from __future__ import annotations
+ 
+@@ -50,18 +50,17 @@ class OfflineWriter:
+                 if f.truth.get("outcome") == "caught" and (f.truth.get("claim") or {}).get("act") not in ("steal", "take"):
+                     answer = "……是，是我。"
+                 out.append({"speaker": f.target, "text": answer, "uses": [f.fact_id], "kind": "say"})
+-        # the POV's thought: the latest earlier fact of the story they know, in their own belief (it may be wrong)
+-        mine = [x for x in card.known.get(card.pov, []) if x != f.fact_id and ledger.facts[x].ts < f.ts
+-                and ledger.facts[x].type != "talk" and ledger.facts[x].importance >= 0.4]
+-        story = [x for x in mine if set(ledger.facts[x].participants) & set(card.cast) - {card.pov}] or mine
+-        if card.recall:
+-            story = [x for x in story if x in card.recall] or story
+-        if story:
+-            fid = story[-1]
++        # A callback needs a scene the audience saw and a memory the POV actually has.
++        if not ledger.knows(card.pov, card.anchor, card.ts):
++            return out
++        recall = [fid for fid in card.recall if ledger.knows(card.pov, fid, card.ts)]
++        if recall:
++            fid = recall[-1]
+             k = ledger.how(card.pov, fid)
+-            out.append({"speaker": card.pov, "text": f"（心想）{_address(k.belief, ledger.name(card.pov), '')}……{_feel(card)}", "uses": [fid], "kind": "inner"})
++            out.append({"speaker": card.pov, "text": f"（心想）{_address(k.belief, ledger.name(card.pov), '')}……{_feel(card)}",
++                        "uses": [fid, card.anchor], "kind": "inner"})
+         else:
+-            out.append({"speaker": card.pov, "text": f"（心想）{_feel(card)}", "uses": [], "kind": "inner"})
++            out.append({"speaker": card.pov, "text": f"（心想）{_feel(card)}", "uses": [card.anchor], "kind": "inner"})
+         return out
+ 
+ 
+@@ -78,25 +77,37 @@ def _feel(card: SceneCard) -> str:
+     return f"本來是{card.turn['before']}，現在{card.turn['after']}了。"
+ 
+ 
+-def prompt_for(ledger: FactLedger, card: SceneCard) -> str:
+-    def fact_line(pid: str, fid: int) -> str:
++def _scene_context(ledger: FactLedger, card: SceneCard) -> tuple[list[str], list[int]]:
++    """One shared request, so keep only the principals' common direct experience. Never send private beliefs."""
++    f = ledger.facts[card.anchor]
++
++    def firsthand(pid: str, fid: int) -> bool:
+         k = ledger.how(pid, fid)
+-        return f"  - [{fid}] 第{ledger.facts[fid].day + 1}天：{k.belief}（{k.how}）"
+-    people = []
+-    for p in card.cast:
+-        facts = sorted(set(card.known.get(p, [])[-12:]) | (set(card.recall) if p == card.pov else set()))
+-        people.append(f"{ledger.name(p)}（id={p}）只知道：\n" + ("\n".join(fact_line(p, x) for x in facts) or "  （沒有）"))
++        return k is not None and k.since <= card.ts and k.how in ("did_it", "direct_observation")
++
++    speakers = [p for p in card.cast if p in (f.actor, f.target, card.pov) and firsthand(p, card.anchor)]
++    facts = [fid for fid in card.recall if fid in ledger.facts and ledger.facts[fid].ts < card.ts
++             and all(firsthand(p, fid) for p in speakers)]
++    return speakers, facts + [card.anchor]
++
++
++def prompt_for(ledger: FactLedger, card: SceneCard) -> str:
++    speakers, facts = _scene_context(ledger, card)
++    if not speakers:
++        return ""
+     f = ledger.facts[card.anchor]
++    claim = f"當場的說法（未必屬實）：{f.claim_text}。\n" if f.type in ("tell", "confront", "accuse") and f.claim_text else ""
++    people = "、".join(f"{ledger.name(p)}（id={p}）" for p in speakers)
++    past = "；".join(f"[{fid}] {ledger.facts[fid].summary}" for fid in facts[:-1])
+     return (
+-        "你是武俠劇的對白編劇。只根據下列世界事實寫這一場的台詞，不得新增事件。\n"
+-        f"場景：{card.location}，第{f.day + 1}天。這場真正發生的事：{f.summary}（事件 {f.fact_id}）\n"
+-        f"視角人物：{ledger.name(card.pov)}。懸念問題：{card.question}\n"
+-        f"轉折：{card.turn['before']} → {card.turn['after']}\n"
+-        "每個人只能說或想自己知道的事；用到哪件事就把它的編號放進 uses。說話者只能是在場的人，speaker 填括號裡的 id。\n"
+-        + "\n".join(people) +
+-        ("\n前情（前幾集發生、" + ledger.name(card.pov) + "知道的事，至少回扣其中一件）："
+-         + "；".join(f"[{x}] {ledger.how(card.pov, x).belief}" for x in card.recall) if card.recall else "") +
+-        "\n不要讓人拿出、交出或找到事實裡沒有的東西；提到物品時，uses 要包含提到它的那件事。\n寫 4 到 8 行，繁體中文，口語、有潛台詞，最後一行要落在轉折上。"
++        "你是武俠劇的對白編劇。只能根據列出的事件寫這一場，不得新增事件。\n"
++        f"場景：{card.location}，第{f.day + 1}天。本場 [{f.fact_id}] {f.summary}。\n{claim}"
++        f"懸念問題：{card.question}。轉折：{card.turn['before']} → {card.turn['after']}。\n"
++        f"只能替以下人物寫台詞，speaker 填 id：{people}。\n"
++        + (f"視角人物：{ledger.name(card.pov)}。\n" if card.pov in speakers else "")
++        + (f"共同經歷的前情，請自然回扣：{past}。\n" if past else "")
++        + "每行 uses 必須列出所依據的事件編號，只能使用上列編號。人名和物品要有引用的事件為據。\n"
++        "寫 4 到 8 行，繁體中文，口語、有潛台詞，最後一行要落在轉折上。"
+     )
+ 
+ 
+@@ -123,22 +134,40 @@ class LLMWriter:
+         self.fallbacks: list[str] = []
+ 
+     def write(self, ledger: FactLedger, card: SceneCard, gate: KnowledgeGate) -> list[dict]:
++        speakers, facts = _scene_context(ledger, card)
++        if not speakers:
++            self.fallbacks.append(card.scene_id)
++            return self.fallback.write(ledger, card, gate)
+         prompt = prompt_for(ledger, card)
++        by_name = {ledger.name(p): p for p in speakers}
+         for attempt in range(2):
+             try:
+                 raw = self.client.generate_json(prompt, SCHEMA, temperature=0.8)
+             except Exception as e:  # noqa: BLE001 - a call that fails is a scene for the offline writer
+                 self.rejected.append({"scene": card.scene_id, "attempt": attempt, "why": [f"call failed: {type(e).__name__}"]})
+                 break
+-            by_name = {ledger.name(p): p for p in card.cast}
+-            lines = [dict(x, speaker=by_name.get(x.get("speaker", ""), x.get("speaker", "")), uses=[int(u) for u in x.get("uses", [])])
+-                     for x in raw.get("lines", [])]
+-            bad = []
+-            for x in lines:
+-                if x["speaker"] not in card.cast:
+-                    bad.append(f"{x['speaker']} 不在場")
++            rows = raw.get("lines") if isinstance(raw, dict) else None
++            lines, bad = [], []
++            if not isinstance(rows, list) or not rows:
++                bad.append("缺少台詞")
++                rows = []
++            for row in rows:
++                if (not isinstance(row, dict) or not isinstance(row.get("speaker"), str)
++                        or not isinstance(row.get("text"), str) or not row["text"].strip()
++                        or row.get("kind") not in ("say", "inner", "action")
++                        or not isinstance(row.get("uses"), list) or any(type(u) is not int for u in row["uses"])):
++                    bad.append("台詞格式錯誤，uses 必須是事件編號陣列")
++                    continue
++                sp = by_name.get(row["speaker"], row["speaker"])
++                if sp not in speakers:
++                    bad.append("說話者不在場或不在指定名單")
++                    continue
++                if not set(row["uses"]).issubset(facts):
++                    bad.append("只能引用提示列出的事件")
+                     continue
+-                bad += [v.detail for v in gate.check_line(x["speaker"], x["text"], x["uses"], card.ts)]
++                # Gate details can contain the very secret the writer was denied. Return only safe codes.
++                bad.extend(v.code for v in gate.check_line(sp, row["text"], row["uses"], card.ts))
++                lines.append({"speaker": sp, "kind": row["kind"], "text": row["text"], "uses": row["uses"]})
+             if not bad and lines:
+                 return [_narration(ledger, card)] + lines
+             self.rejected.append({"scene": card.scene_id, "attempt": attempt, "why": bad})
+diff --git a/worldstage/narrative/ledger.py b/worldstage/narrative/ledger.py
+index a9312bd..623e890 100644
+--- a/worldstage/narrative/ledger.py
++++ b/worldstage/narrative/ledger.py
+@@ -53,6 +53,7 @@ class FactLedger:
+     def __init__(self, conn: sqlite3.Connection, min_importance: float = MIN_IMPORTANCE, until: int | None = None) -> None:
+         self.conn = conn
+         self.names = _names(conn)
++        self.person_names = {n for (n,) in conn.execute("SELECT name FROM people") if n and len(n) >= 2}
+         self.object_names = {n for (n,) in conn.execute("SELECT name FROM objects") if n and len(n) >= 2}
+         self.facts: dict[int, Fact] = {}
+         q = "SELECT event_id, timestamp, type, COALESCE(location_id, ''), importance, truth FROM events WHERE importance >= ?"
+@@ -128,6 +129,8 @@ class KnowledgeGate:
+     def check_line(self, speaker: str, text: str, uses: list[int], at: int) -> list[Violation]:
+         out: list[Violation] = []
+         L = self.ledger
++        if not uses:
++            out.append(Violation("K7", "severe", speaker, 0, "a line needs an explicit source"))
+         for fid in uses:
+             f = L.facts.get(fid)
+             if f is None:
+@@ -142,19 +145,23 @@ class KnowledgeGate:
+         seen: set[str] = set()
+         for f in L.facts.values():
+             words = f.claim_text
+-            if len(words) < 5 or words not in text or words in seen or f.ts > at or L.knows(speaker, f.fact_id, at):
++            if len(words) < 5 or words not in text or words in seen or L.knows(speaker, f.fact_id, at):
+                 continue
+             if mine is None:
+                 mine = " ".join(f"{g.claim_text} {L.how(speaker, g.fact_id).belief} {g.summary}" for g in L.known(speaker, at))
+             if words not in mine:
+                 seen.add(words)
+                 out.append(Violation("K3", "severe", speaker, f.fact_id, f"{L.name(speaker)} quotes what they do not know: {words}"))
+-        # a thing may be named only if it is in a fact the line stands on: a line cannot hand over, find or hold what the world never gave it
++        # A valid event number alone does not license an unrelated person's name or a new prop.
+         things = [o for o in L.object_names if o in text]
+-        if things:
++        people = [p for p in L.person_names if p in text and p != L.name(speaker)]
++        if things or people:
+             stands = " ".join(f"{L.facts[u].claim_text} {L.facts[u].summary} {(L.how(speaker, u).belief if L.how(speaker, u) else '')}"
+                               for u in uses if u in L.facts)
+-            for o in things:
++            for p in sorted(people):
++                if p not in stands:
++                    out.append(Violation("K8", "severe", speaker, 0, f"{L.name(speaker)} names {p} without a supporting fact"))
++            for o in sorted(things):
+                 if o not in stands:
+                     out.append(Violation("K6", "severe", speaker, 0, f"{L.name(speaker)} names {o}, which is in none of the facts the line stands on"))
+         return out
+diff --git a/worldstage/narrative/plot_continuity.py b/worldstage/narrative/plot_continuity.py
+index 2c64c70..e65f728 100644
+--- a/worldstage/narrative/plot_continuity.py
++++ b/worldstage/narrative/plot_continuity.py
+@@ -8,10 +8,13 @@
+   P1 severe  somebody speaks in a scene they are not in
+   K1-K3      a line stands on, or quotes, a fact its speaker does not know at that time, or one from later (ledger.KnowledgeGate)
+   K6 severe  a line names an object that is in none of the facts it stands on (a prop the world never gave the scene)
++  K7 severe  a line provides no source
++  K8 severe  a line names another person absent from its cited facts
+   K4 severe  a scene's anchor act stood on something its actor did not know
+   K5 severe  a line or a thought calls a fact back as known before its speaker came to know it in an earlier scene's time
+   X1 warn    an episode after the first calls back nothing from the ones before
+   X2 warn    an episode carries fewer than two storylines, or fewer than two POVs
++  X3 severe  irony or recall contradicts what was shown or what the POV knows
+ """
+ from __future__ import annotations
+ 
+@@ -48,6 +51,7 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
+         if bid not in carried:
+             out.append(Issue("B3", "warn", bid, "no scene carries this beat"))
+     prev_last = -1
++    shown = set()
+     for ep in episodes:
+         scenes = ep["scenes"]
+         n = ep["episode"]
+@@ -59,7 +63,7 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
+         prev_last = max(ts) if ts else prev_last
+         if len({c.line for c in scenes}) < 2 or len({c.pov for c in scenes}) < 2:
+             out.append(Issue("X2", "warn", f"E{n}", "fewer than two storylines or POVs"))
+-        earlier = {f for f in ledger.facts if ledger.facts[f].day < first_day + (n - 1) * episode_days}
++        earlier = shown.copy()
+         called = set()
+         for c in scenes:
+             where = c.scene_id
+@@ -69,6 +73,12 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
+             if anchor is None:
+                 out.append(Issue("B2", "severe", where, f"anchor {c.anchor} is not a fact of the world"))
+                 continue
++            for fid in c.irony:
++                if fid not in shown or ledger.facts[fid].ts > c.ts or ledger.knows(c.pov, fid, c.ts):
++                    out.append(Issue("X3", "severe", where, f"irony {fid} was not shown earlier or is known to the POV"))
++            for fid in c.recall:
++                if fid not in earlier or not ledger.knows(c.pov, fid, c.ts):
++                    out.append(Issue("X3", "severe", where, f"recall {fid} was not shown in a prior episode or is unknown to the POV"))
+             if anchor.actor:
+                 out += [Issue(v.code, v.severity, where, v.detail) for v in gate.check_act(anchor.actor, anchor)]
+             for x in c.lines:
+@@ -77,12 +87,19 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
+                     continue
+                 if sp not in c.cast:
+                     out.append(Issue("P1", "severe", where, f"{ledger.name(sp)} speaks but is not in the scene"))
+-                out += [Issue(v.code, v.severity, where, v.detail) for v in gate.check_line(sp, x["text"], x["uses"], c.ts)]
+-                for fid in x["uses"]:
++                uses = x.get("uses")
++                if not isinstance(uses, list) or any(type(u) is not int for u in uses):
++                    uses = []
++                violations = gate.check_line(sp, x["text"], uses, c.ts)
++                out += [Issue(v.code, v.severity, where, v.detail) for v in violations]
++                for fid in uses:
+                     k = ledger.how(sp, fid)
+                     if k is not None and k.since > c.ts:
+                         out.append(Issue("K5", "severe", where, f"{ledger.name(sp)} calls back fact {fid} before learning it"))
+-                called |= set(x["uses"]) & earlier
++                if sp in c.cast and not violations:
++                    called.update(earlier.intersection(uses))
++            if any(x["speaker"] == NARRATOR and x.get("uses") == [c.anchor] for x in c.lines):
++                shown.add(c.anchor)
+         if n > 1 and not called:
+             out.append(Issue("X1", "warn", f"E{n}", "nothing from earlier episodes is called back"))
+     return out
+diff --git a/worldstage/narrative/scene_cards.py b/worldstage/narrative/scene_cards.py
+index f898ee2..cf0329f 100644
+--- a/worldstage/narrative/scene_cards.py
++++ b/worldstage/narrative/scene_cards.py
+@@ -85,10 +85,24 @@ def card_for(ledger: FactLedger, fact: Fact, scene_id: str, episode: int, line:
+     cast = sorted(set(fact.participants) | {fact.actor} - {""})
+     gate = KnowledgeGate(ledger)
+     known = {p: sorted(f for f in gate.allowed(p, fact.ts) if ledger.facts[f].ts >= (first_day_of_episode - 14) * 1440) for p in cast}
+-    story = [f for f in ledger.facts.values() if f.ts <= fact.ts and (set(f.participants) & set(cast)) and f.importance >= 0.5
+-             and f.type != "talk" and f.day >= first_day_of_episode - 7]
+-    irony = [f.fact_id for f in story if not ledger.knows(pov, f.fact_id, fact.ts)][-3:]
+-    recall = [f for f in known.get(pov, []) if ledger.facts[f].day < first_day_of_episode and (set(ledger.facts[f].participants) & story_people)
+-              and ledger.facts[f].importance >= 0.5][-2:]
++    # Audience knowledge depends on the final cut. A standalone card has no preceding scenes.
+     return SceneCard(scene_id, episode, line, beat_id, fact.fact_id, fact.ts, ledger.names.get(fact.location, fact.location), pov, cast, q,
+-                     turn, known, irony, recall)
++                     turn, known)
++
++
++def audience_for(ledger: FactLedger, card: SceneCard, shown: list[SceneCard]) -> None:
++    """Only earlier anchors are guaranteed to have been narrated. A belief or a line's citation is not a reveal."""
++    current = ledger.facts[card.anchor]
++    leads = {current.actor, current.target} - {""}
++    irony, recall = [], []
++    for prior in shown:
++        f = ledger.facts[prior.anchor]
++        if f.ts > card.ts or f.type == "talk" or not leads.intersection((f.actor, f.target)):
++            continue
++        if not ledger.knows(card.pov, f.fact_id, card.ts):
++            irony.append(f.fact_id)
++        elif prior.episode < card.episode and f.fact_id in card.known.get(card.pov, []):
++            # Prefer the same pair, then the same storyline, then the latest scene in screen order.
++            recall.append((leads == {f.actor, f.target} - {""}, prior.line == card.line, f.fact_id))
++    card.irony = irony[-3:]
++    card.recall = [fid for _, _, fid in sorted(recall, key=lambda item: item[:2])[-2:]]
+diff --git a/worldstage/producer/plot.py b/worldstage/producer/plot.py
+index 53719cd..b1add2b 100644
+--- a/worldstage/producer/plot.py
++++ b/worldstage/producer/plot.py
+@@ -4,7 +4,7 @@ interweave. Reads the world; writes nothing back to it."""
+ from __future__ import annotations
+ 
+ from worldstage.narrative.ledger import FactLedger, KnowledgeGate
+-from worldstage.narrative.scene_cards import SceneCard, card_for
++from worldstage.narrative.scene_cards import SceneCard, audience_for, card_for
+ from worldstage.producer.spine import EPISODE_DAYS, SpineResult
+ 
+ SUPPORT_TYPES = ("tell", "confront", "accuse", "flirt", "confession", "shove", "duel", "steal", "take", "regret", "talk", "notice_missing")
+@@ -12,6 +12,7 @@ SUPPORT_TYPES = ("tell", "confront", "accuse", "flirt", "confession", "shove", "
+ 
+ def episodes(ledger: FactLedger, spine: SpineResult, n_episodes: int = 3, episode_days: int = EPISODE_DAYS, first_day: int = 0) -> list[dict]:
+     out = []
++    shown: list[SceneCard] = []
+     used: set[int] = {b.event_id for b in spine.bindings.values() if b.event_id is not None}
+     for n in range(1, n_episodes + 1):
+         lo = first_day + (n - 1) * episode_days
+@@ -47,6 +48,8 @@ def episodes(ledger: FactLedger, spine: SpineResult, n_episodes: int = 3, episod
+         scenes.sort(key=lambda c: (c.ts, c.scene_id))
+         for i, c in enumerate(scenes, 1):
+             c.scene_id = f"E{n}S{i}-{c.line}"
++            audience_for(ledger, c, shown)
++            shown.append(c)
+         out.append({"episode": n, "first_day": lo, "last_day": hi, "scenes": scenes})
+     return out
+ 

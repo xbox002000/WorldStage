@@ -8,10 +8,13 @@
   P1 severe  somebody speaks in a scene they are not in
   K1-K3      a line stands on, or quotes, a fact its speaker does not know at that time, or one from later (ledger.KnowledgeGate)
   K6 severe  a line names an object that is in none of the facts it stands on (a prop the world never gave the scene)
+  K7 severe  a line provides no source
+  K8 severe  a line names another person absent from its cited facts
   K4 severe  a scene's anchor act stood on something its actor did not know
   K5 severe  a line or a thought calls a fact back as known before its speaker came to know it in an earlier scene's time
   X1 warn    an episode after the first calls back nothing from the ones before
   X2 warn    an episode carries fewer than two storylines, or fewer than two POVs
+  X3 severe  irony or recall contradicts what was shown or what the POV knows
 """
 from __future__ import annotations
 
@@ -48,6 +51,7 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
         if bid not in carried:
             out.append(Issue("B3", "warn", bid, "no scene carries this beat"))
     prev_last = -1
+    shown = set()
     for ep in episodes:
         scenes = ep["scenes"]
         n = ep["episode"]
@@ -59,7 +63,7 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
         prev_last = max(ts) if ts else prev_last
         if len({c.line for c in scenes}) < 2 or len({c.pov for c in scenes}) < 2:
             out.append(Issue("X2", "warn", f"E{n}", "fewer than two storylines or POVs"))
-        earlier = {f for f in ledger.facts if ledger.facts[f].day < first_day + (n - 1) * episode_days}
+        earlier = shown.copy()
         called = set()
         for c in scenes:
             where = c.scene_id
@@ -69,6 +73,12 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
             if anchor is None:
                 out.append(Issue("B2", "severe", where, f"anchor {c.anchor} is not a fact of the world"))
                 continue
+            for fid in c.irony:
+                if fid not in shown or ledger.facts[fid].ts > c.ts or ledger.knows(c.pov, fid, c.ts):
+                    out.append(Issue("X3", "severe", where, f"irony {fid} was not shown earlier or is known to the POV"))
+            for fid in c.recall:
+                if fid not in earlier or not ledger.knows(c.pov, fid, c.ts):
+                    out.append(Issue("X3", "severe", where, f"recall {fid} was not shown in a prior episode or is unknown to the POV"))
             if anchor.actor:
                 out += [Issue(v.code, v.severity, where, v.detail) for v in gate.check_act(anchor.actor, anchor)]
             for x in c.lines:
@@ -77,12 +87,19 @@ def check(ledger: FactLedger, episodes: list[dict], bindings: dict, episode_days
                     continue
                 if sp not in c.cast:
                     out.append(Issue("P1", "severe", where, f"{ledger.name(sp)} speaks but is not in the scene"))
-                out += [Issue(v.code, v.severity, where, v.detail) for v in gate.check_line(sp, x["text"], x["uses"], c.ts)]
-                for fid in x["uses"]:
+                uses = x.get("uses")
+                if not isinstance(uses, list) or any(type(u) is not int for u in uses):
+                    uses = []
+                violations = gate.check_line(sp, x["text"], uses, c.ts)
+                out += [Issue(v.code, v.severity, where, v.detail) for v in violations]
+                for fid in uses:
                     k = ledger.how(sp, fid)
                     if k is not None and k.since > c.ts:
                         out.append(Issue("K5", "severe", where, f"{ledger.name(sp)} calls back fact {fid} before learning it"))
-                called |= set(x["uses"]) & earlier
+                if sp in c.cast and not violations:
+                    called.update(earlier.intersection(uses))
+            if any(x["speaker"] == NARRATOR and x.get("uses") == [c.anchor] for x in c.lines):
+                shown.add(c.anchor)
         if n > 1 and not called:
             out.append(Issue("X1", "warn", f"E{n}", "nothing from earlier episodes is called back"))
     return out

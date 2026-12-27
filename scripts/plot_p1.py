@@ -1,6 +1,7 @@
 """Plot engine, phase 1: three episodes from one world, pulled along a main line and checked for continuity.
 
     python -m scripts.plot_p1 --dry                         # offline writer: no network, no key, deterministic
+    python -m scripts.plot_p1 --dry --story-cut             # follow a dispute, write story.md alongside the audit
     python -m scripts.plot_p1 --estimate                    # what the LLM writer would cost, then stop
     python -m scripts.plot_p1 --llm --max-usd 2             # LLM dialogue (GEMINI_API_KEY), cached; refuses above the cap
 
@@ -20,9 +21,9 @@ from worldstage.agent.llm import DEFAULT_MODEL, build_chain, has_api_key
 from worldstage.agent.llm_cache import LLMCache
 from worldstage.agent.volition import VolitionDecider
 from worldstage.narrative import plot_continuity
-from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, estimate_cost
+from worldstage.narrative.dialogue import NARRATOR, LLMWriter, OfflineWriter, StoryWriter, estimate_cost
 from worldstage.narrative.ledger import FactLedger
-from worldstage.producer.plot import episodes, write_all
+from worldstage.producer.plot import episodes, story_cut, write_all
 from worldstage.producer.spine import BEATS, EPISODE_DAYS, LINES, SpineDirector, fulfil
 from worldstage.world.db import connect, init_db
 from worldstage.world.seed import build_world
@@ -82,6 +83,43 @@ def to_markdown(ledger: FactLedger, eps: list[dict], spine, report: dict, meta: 
     return "\n".join(out) + "\n"
 
 
+def reader_text(ledger, eps):
+    out = []
+    seen = {}
+    for ep in eps:
+        out.extend([f"## 第 {ep['episode']} 集", ""])
+        if not ep["scenes"]:
+            out.extend(["這一集沒有足夠的前因與後果可供剪輯。", ""])
+        last = None
+        for c in ep["scenes"]:
+            at = (ledger.facts[c.anchor].day + 1, c.location)
+            if at != last:
+                out.extend([f"**第{at[0]}天　{at[1]}**", ""])
+            last = at
+            f = ledger.facts[c.anchor]
+            if f.type == "steal":
+                previous = next((g for g in reversed(seen.values()) if g.type == "accuse" and g.actor == f.target
+                                 and g.target == f.actor and g.truth.get("outcome") == "caught"), None)
+                if previous:
+                    out.extend([f"第{previous.day + 1}天，{previous.summary}，對方認了。", ""])
+            if f.type == "confront" and f.truth.get("tell_event") in seen:
+                source = seen[f.truth["tell_event"]]
+                if source.type == "tell" and source.target == f.actor and source.actor == f.target and source.fact_id in c.recall:
+                    gap = f.day - source.day
+                    out.extend([f"那句話從{ledger.name(f.target)}口中傳出去，隔了{gap}天，又回到了{ledger.name(f.target)}面前。", ""])
+            seen[c.anchor] = f
+            for x in c.lines:
+                if x["speaker"] == NARRATOR:
+                    out.extend([x["text"], ""])
+                else:
+                    speaker = ledger.name(x["speaker"])
+                    if out[-2] == f"{speaker}對{ledger.name(f.target)}說。":
+                        out[-2] = out[-2][:-1] + f"：「{x['text']}」"
+                    else:
+                        out.extend([f"{speaker}：「{x['text']}」", ""])
+    return "\n".join(out)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=701)
@@ -93,9 +131,12 @@ def main() -> int:
     g.add_argument("--dry", action="store_true", help="offline writer (the default)")
     g.add_argument("--llm", action="store_true", help="LLM writer (needs GEMINI_API_KEY)")
     g.add_argument("--estimate", action="store_true", help="print the LLM writer's estimated cost and stop")
+    ap.add_argument("--story-cut", action="store_true", help="offline single-dispute edit, preserving the original beat audit")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--max-usd", type=float, default=2.0)
     a = ap.parse_args()
+    if a.story_cut and a.llm:
+        ap.error("--story-cut uses the offline writer")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     db = out / "world.db"
@@ -105,7 +146,7 @@ def main() -> int:
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     ledger = FactLedger(conn)
     spine = fulfil(conn, BEATS, EPISODE_DAYS)
-    eps = episodes(ledger, spine, 3, EPISODE_DAYS)
+    eps = (story_cut if a.story_cut else episodes)(ledger, spine, 3, EPISODE_DAYS)
     cards = [c for ep in eps for c in ep["scenes"]]
     est = estimate_cost(ledger, cards, a.model)
     print("estimate", json.dumps(est))
@@ -126,7 +167,9 @@ def main() -> int:
         writer = LLMWriter(build_chain(a.model, mode="cache", cache=cache, max_calls=4 * len(cards), use_openrouter=False, retries=2))
         writer_name = f"LLM（{a.model}）"
     else:
-        writer = OfflineWriter()
+        writer = StoryWriter() if a.story_cut else OfflineWriter()
+        if a.story_cut:
+            writer_name = "離線單線剪輯（節拍表保留世界原始配對）"
     write_all(ledger, eps, writer)
     binds = {bid: {"event_id": b.event_id, "episode": b.beat.episode, "must_hit": b.beat.must_hit} for bid, b in spine.bindings.items()}
     report = plot_continuity.summary(plot_continuity.check(ledger, eps, binds, EPISODE_DAYS))
@@ -135,6 +178,8 @@ def main() -> int:
     usage = dict(LLM.USAGE, usd=round(LLM.USAGE["input_tokens"] / 1e6 * pin + LLM.USAGE["output_tokens"] / 1e6 * pout, 4))
     print("usage", json.dumps(usage), "rejected", len(getattr(writer, "rejected", [])), "fallbacks", len(getattr(writer, "fallbacks", [])))
     meta = {"seed": a.seed, "recipe": a.recipe, "days": a.days, "writer": writer_name}
+    if a.story_cut:
+        (out / "story.md").write_text(reader_text(ledger, eps), encoding="utf-8")
     (out / "episodes.md").write_text(to_markdown(ledger, eps, spine, report, meta), encoding="utf-8")
     (out / "episodes.json").write_text(json.dumps({"meta": meta, "estimate": est, "pulls": pulls, "beats": binds,
                                                    "episodes": [{**ep, "scenes": [asdict(c) for c in ep["scenes"]]} for ep in eps],
